@@ -62,31 +62,34 @@ function reorder(order: string[]) {
         :refreshed-at="latest?.server_time"
         :refreshing="refreshing"
         :demo="DEMO_MODE"
+        :theme="theme"
+        :nodes="nodes"
         @refresh="refresh"
         @theme="toggleTheme"
         @logout="logout"
+        @open-node="openNode"
       />
 
-      <main class="mx-auto w-full max-w-7xl flex-1 space-y-5 px-4 pb-12 pt-3 sm:px-6 lg:px-8">
+      <main class="mx-auto w-full max-w-7xl flex-1 space-y-4 px-4 pb-12 pt-5 sm:px-6 lg:px-8">
         <!-- 演示模式提示栏 -->
         <aside
           v-if="DEMO_MODE"
           id="demo-notice"
-          class="glass flex items-center justify-between gap-3 rounded-2xl px-4 py-3 text-sm text-muted-foreground"
+          class="surface-sheet flex flex-wrap items-center justify-between gap-3 rounded-[11px] px-4 py-2.5 text-[13px] text-muted-foreground"
           aria-label="演示说明"
         >
-          <span>公开演示环境（虚构数据），可随意点击节点体验链路图表与控制面板。</span>
+          <span>公开演示环境（虚构数据），可点击节点查看完整历史图表或切换深浅主题。</span>
           <a
-            class="shrink-0 font-medium text-foreground underline-offset-4 hover:underline"
-            href="https://github.com/MostlyCodex/lume-monitor/blob/main/docs/guide.md"
+            class="shrink-0 font-semibold text-brand underline-offset-4 hover:underline"
+            href="https://github.com/Norvexel/lume-monitor/blob/main/docs/guide.md"
             target="_blank"
             rel="noreferrer"
           >
-            部署自己的 Lume
+            部署自己的 Lume →
           </a>
         </aside>
 
-        <!-- 节点列表试图 -->
+        <!-- 节点矩阵视图 -->
         <FleetView
           v-show="!selected"
           :nodes="nodes"
@@ -97,7 +100,7 @@ function reorder(order: string[]) {
           @reorder="reorder"
         />
 
-        <!-- 节点详情试图 -->
+        <!-- 节点详情视图 -->
         <NodeDetail
           v-if="selected"
           :node="selected"
@@ -116,8 +119,8 @@ function reorder(order: string[]) {
     <div
       v-if="toast.message"
       id="toast"
-      class="fixed bottom-5 right-5 z-50 flex items-center gap-2 rounded-lg border bg-popover px-4 py-3 text-sm shadow-lg"
-      :class="toast.error ? 'text-destructive' : 'text-popover-foreground'"
+      class="surface-sheet fixed bottom-5 right-5 z-50 flex items-center gap-2 rounded-[10px] px-4 py-3 text-sm"
+      :class="toast.error ? 'text-status-bad' : 'text-popover-foreground'"
       role="status"
       aria-live="polite"
     >

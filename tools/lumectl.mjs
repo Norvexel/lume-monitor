@@ -30,7 +30,7 @@ const privateDirName = basename(privateDir);
 const statePath = join(privateDir, "state.json");
 const wranglerConfigPath = join(workerDir, "wrangler.jsonc");
 const wranglerBin = join(workerDir, "node_modules", "wrangler", "bin", "wrangler.js");
-const releaseRepository = process.env.LUME_RELEASE_REPOSITORY || "MostlyCodex/lume-monitor";
+const releaseRepository = process.env.LUME_RELEASE_REPOSITORY || "Norvexel/lume-monitor";
 const maxDownloadBytes = 64 * 1024 * 1024;
 const cacheDir = join(privateDir, "cache", "agents");
 

@@ -13,6 +13,12 @@ const open = async (page) => {
   await page.goto(`${origin}/dashboard/`, { waitUntil: "networkidle" });
   await expect(page.locator(".node-card")).toHaveCount(6);
 };
+const openDetail = async (row) => {
+  if ((await row.getAttribute("data-expanded")) !== "true") {
+    await row.locator(".matrix-row-main").click();
+  }
+  await row.locator(".open-detail-button").click();
+};
 
 test("late history cannot replace the selected node, and browser back restores navigation", async ({
   page,
@@ -46,10 +52,10 @@ test("late history cannot replace the selected node, and browser back restores n
   });
   try {
     await open(page);
-    await page.locator('[data-node="transit-la"]').click();
+    await openDetail(page.locator('[data-node="transit-la"]'));
     await expect.poll(() => delayed).toBe(true);
     await page.locator("#detail-back").click();
-    await page.locator('[data-node="transit-eb"]').click();
+    await openDetail(page.locator('[data-node="transit-eb"]'));
     await expect(page.locator("#detail-events")).toContainText("History transit-eb");
     const oldResponse = page.waitForResponse((response) =>
       response.url().includes("node=transit-la"),
@@ -102,7 +108,7 @@ test("charts load on demand and release their observers when details close", asy
   await open(page);
   expect(chunks).toHaveLength(0);
   for (let attempt = 0; attempt < 3; attempt++) {
-    await page.locator(".node-card").first().click();
+    await openDetail(page.locator(".node-card").first());
     await expect(page.locator("#node-detail .history-chart")).toHaveCount(2);
     await expect.poll(() => page.evaluate(() => window.chartObservers())).toBe(2);
     await page.locator("#detail-back").click();
@@ -131,7 +137,7 @@ test("history errors can retry without losing the node or interpreting labels as
   await open(page);
   await expect(page.locator(".node-title").first()).toContainText(label);
   await expect(page.locator(".node-title img")).toHaveCount(0);
-  await page.locator(".node-card").first().click();
+  await openDetail(page.locator(".node-card").first());
   await page.locator('[data-hours="168"]').click();
   await expect(page.locator("#detail-loading")).toContainText("读取失败");
   await expect(page.locator("#detail-hero h1")).toHaveText(label);
@@ -184,7 +190,7 @@ test("long-range chart labels show real dates and fit without overlapping in eit
   page,
 }) => {
   await open(page);
-  await page.locator(".node-card").first().click();
+  await openDetail(page.locator(".node-card").first());
   const fixedNow = Number(process.env.PREVIEW_NOW) * 1000;
   const monthOf = (time) =>
     new Intl.DateTimeFormat("zh-CN", { timeZone: "Asia/Shanghai", month: "2-digit" })

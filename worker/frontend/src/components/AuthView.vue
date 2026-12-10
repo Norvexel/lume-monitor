@@ -72,7 +72,7 @@ async function copyCommand() {
             复制 /panel 命令
           </Button>
           <a
-            class="inline-flex h-9 flex-1 items-center justify-center rounded-md border bg-background px-4 text-sm font-medium shadow-sm transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:border-input dark:bg-white/[0.045] dark:hover:bg-white/[0.075]"
+            class="inline-flex h-9 flex-1 items-center justify-center rounded-md border border-input bg-sheet-alt px-4 text-sm font-medium text-foreground transition-colors hover:bg-well focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             href="https://web.telegram.org/"
             target="_blank"
             rel="noreferrer"

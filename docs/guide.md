@@ -11,7 +11,7 @@
 - Cloudflare 账号；Telegram Bot 的用户名和 Token。首次使用时，在 `@BotFather` 发送 `/newbot` 创建 Bot，参见[官方说明](https://core.telegram.org/bots/tutorial#obtain-your-bot-token)。
 
 ```bash
-git clone https://github.com/MostlyCodex/lume-monitor.git
+git clone https://github.com/Norvexel/lume-monitor.git
 cd lume-monitor/worker
 npm ci
 npm run doctor
@@ -187,7 +187,7 @@ Lume 管理
 
 ## 面板、备份与故障处理
 
-- **访问面板**：私聊已绑定的 Bot 发送 `/panel`；`/status` 查询当前状态。访客可查看使用虚构数据的[公开演示](https://mostlycodex.github.io/lume-monitor/)。
+- **访问面板**：私聊已绑定的 Bot 发送 `/panel`；`/status` 查询当前状态。访客可查看使用虚构数据的[公开演示](https://norvexel.github.io/lume-monitor/)。
 - **节点信息**：点击节点卡片查看 vCPU 数、内存总量、根分区 `/` 容量、统计网卡。节点正常上报但 CPU 显示“—”时，通过菜单 **6** 更新 Agent。
 - **历史图表**：详情可切换时间范围、选择线路，显示延迟曲线和其下方各线路的丢包时段，曲线颜色只区分线路；鼠标悬停或触摸图表查看数值。事件区按时间倒序显示所选区间内最新 5 条，新事件替换最旧一条。
 - **服务状态**：详情显示 Agent 上报的 systemd 服务状态。“服务监测 · 暂无上报”表示未收到服务结果；通过菜单 **5** 配置服务列表，再选 **6** 下发到 VPS。

@@ -3,113 +3,113 @@
 @tailwind utilities;
 
 /*
- * 中性石墨灰主题：一条灰阶 + 品牌青（只用于标志和在线点）+ 黄 / 红两个异常色。
- * 变量名沿用 shadcn（HSL 三元组），组件里的 bg-card、text-muted-foreground 等类无需改动。
- * --border / --input 带透明度，因此不要对它们使用 /xx 透明度修饰。
+ * 暖石波形矩阵主题（Warm Limestone / Obsidian Ink）：
+ * - 浅色采用暖石灰岩底色 + 纸白面板 + 细墨线，彻底消除“发白平板”与白边描边；
+ * - 深色采用黑曜墨底色 + 炭蓝面板 + 低对比墨线；
+ * - 品牌海港青（--brand）用于标志、波形与在线状态，琥珀/绯红严格保留给资源阈值与丢包异常。
  */
 @layer base {
   :root {
     --radius: 0.75rem;
-    --background: 220 14% 96%;
-    --foreground: 228 8% 10%;
-    --card: 0 0% 100%;
-    --card-foreground: 228 8% 10%;
-    --popover: 0 0% 100%;
-    --popover-foreground: 228 8% 10%;
-    --primary: 228 8% 10%;
-    --primary-foreground: 0 0% 98%;
-    --secondary: 216 13% 92%;
-    --secondary-foreground: 228 8% 10%;
-    --muted: 216 13% 92%;
-    --muted-foreground: 224 5% 43%;
-    --faint-foreground: 224 5% 54%;
-    --accent: 216 13% 90%;
-    --accent-foreground: 228 8% 10%;
-    --destructive: 354 64% 53%;
+    --background: 48 11% 91%;
+    --foreground: 216 9% 10%;
+    --card: 60 18% 97%;
+    --card-foreground: 216 9% 10%;
+    --popover: 60 18% 97%;
+    --popover-foreground: 216 9% 10%;
+    --primary: 216 9% 10%;
+    --primary-foreground: 60 18% 97%;
+    --secondary: 48 11% 88%;
+    --secondary-foreground: 216 9% 10%;
+    --muted: 48 11% 88%;
+    --muted-foreground: 218 9% 37%;
+    --faint-foreground: 218 7% 50%;
+    --accent: 50 15% 93%;
+    --accent-foreground: 216 9% 10%;
+    --destructive: 0 74% 45%;
     --destructive-foreground: 0 0% 98%;
-    --border: 225 20% 8% / 0.09;
-    --input: 225 20% 8% / 0.14;
-    --ring: 224 5% 60%;
+    --border: 216 10% 10% / 0.09;
+    --input: 216 10% 10% / 0.16;
+    --ring: 184 100% 28%;
 
-    /* 状态色：服务徽标、事件圆点、资源条与光带共用 */
-    --status-ok: 178 83% 33%;
-    --status-info: 217 75% 52%;
-    --status-warn: 37 87% 41%;
-    --status-bad: 354 64% 53%;
+    /* 矩阵专用分层表面 */
+    --sheet: 60 18% 97%;
+    --sheet-alt: 50 15% 93%;
+    --sheet-expand: 48 13% 94%;
+    --well: 48 11% 88%;
 
-    /* 光带与资源条：正常时是安静的灰 */
-    --bar: 225 7% 84%;
-    --track: 220 14% 93%;
-    --brand: 178 83% 33%;
+    /* 状态色 */
+    --status-ok: 184 100% 28%;
+    --status-info: 212 72% 46%;
+    --status-warn: 32 90% 37%;
+    --status-bad: 0 74% 45%;
 
-    /* 毛玻璃卡片与背景光晕（背景要有内容，模糊才看得出来） */
-    --glass: rgb(255 255 255 / 0.55);
-    --glass-hover: rgb(255 255 255 / 0.75);
-    --glass-edge: rgb(255 255 255 / 0.8);
-    --glass-top: rgb(255 255 255 / 0.9);
-    --glass-shadow: 0 1px 2px rgb(16 18 24 / 0.04), 0 8px 24px -12px rgb(16 18 24 / 0.1);
-    --glow-a: rgb(90 125 245 / 0.12);
-    --glow-b: rgb(150 115 240 / 0.09);
+    /* 光带与资源条 */
+    --bar: 184 100% 28%;
+    --track: 48 11% 87%;
+    --brand: 184 100% 28%;
+
+    /* 纸墨面板阴影（无白边描边） */
+    --sheet-shadow: 0 1px 3px rgb(23 25 28 / 0.07), 0 8px 24px -6px rgb(23 25 28 / 0.05);
 
     /* 图表线路配色（hex，供 charts/theme.ts 的 cssColor 直接读取） */
-    --probe-telecom: #2b6fe0;
-    --probe-unicom: #c8457a;
-    --probe-mobile: #7056e0;
-    --probe-link: #0e9893;
-    --green: #0e9893;
-    --red: #d43c4b;
-    --chart-download: #2b6fe0;
-    --chart-upload: #c27c0e;
+    --probe-telecom: #00848e;
+    --probe-unicom: #2b66c2;
+    --probe-mobile: #b34270;
+    --probe-link: #5c6878;
+    --green: #00848e;
+    --red: #c81e1e;
+    --chart-download: #00848e;
+    --chart-upload: #b45309;
   }
 
   .dark,
   [data-theme="dark"] {
-    --background: 228 9% 8.6%;
-    --foreground: 240 7% 93%;
-    --card: 228 8% 12%;
-    --card-foreground: 240 7% 93%;
-    --popover: 228 8% 12%;
-    --popover-foreground: 240 7% 93%;
-    --primary: 240 7% 93%;
-    --primary-foreground: 228 9% 9%;
-    --secondary: 230 8% 16%;
-    --secondary-foreground: 240 7% 93%;
-    --muted: 230 8% 16%;
-    --muted-foreground: 227 5% 62%;
-    --faint-foreground: 227 5% 46%;
-    --accent: 230 8% 19%;
-    --accent-foreground: 240 7% 93%;
-    --destructive: 355 84% 66%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 0 0% 100% / 0.08;
-    --input: 0 0% 100% / 0.12;
-    --ring: 228 6% 45%;
+    --background: 220 18% 7%;
+    --foreground: 214 27% 95%;
+    --card: 224 20% 10.5%;
+    --card-foreground: 214 27% 95%;
+    --popover: 224 20% 11.5%;
+    --popover-foreground: 214 27% 95%;
+    --primary: 214 27% 95%;
+    --primary-foreground: 220 18% 7%;
+    --secondary: 222 21% 16%;
+    --secondary-foreground: 214 27% 95%;
+    --muted: 222 21% 16%;
+    --muted-foreground: 216 14% 64%;
+    --faint-foreground: 217 12% 46%;
+    --accent: 223 20% 14%;
+    --accent-foreground: 214 27% 95%;
+    --destructive: 0 91% 71%;
+    --destructive-foreground: 220 18% 7%;
+    --border: 216 25% 70% / 0.1;
+    --input: 216 25% 70% / 0.18;
+    --ring: 184 82% 42%;
 
-    --status-ok: 178 62% 48%;
-    --status-info: 217 100% 68%;
-    --status-warn: 38 85% 62%;
-    --status-bad: 355 84% 66%;
+    --sheet: 224 20% 10.5%;
+    --sheet-alt: 223 20% 13.5%;
+    --sheet-expand: 220 20% 8.5%;
+    --well: 222 21% 16%;
 
-    --bar: 228 7% 25%;
-    --track: 230 7% 18%;
-    --brand: 178 62% 48%;
+    --status-ok: 184 82% 42%;
+    --status-info: 213 92% 68%;
+    --status-warn: 38 92% 50%;
+    --status-bad: 0 91% 71%;
 
-    --glass: rgb(255 255 255 / 0.045);
-    --glass-hover: rgb(255 255 255 / 0.07);
-    --glass-edge: rgb(255 255 255 / 0.09);
-    --glass-top: rgb(255 255 255 / 0.06);
-    --glass-shadow: 0 0 #0000;
-    --glow-a: rgb(96 130 255 / 0.13);
-    --glow-b: rgb(150 120 255 / 0.1);
+    --bar: 184 82% 42%;
+    --track: 222 21% 16%;
+    --brand: 184 82% 42%;
 
-    --probe-telecom: #5b9bff;
-    --probe-unicom: #f07aa5;
-    --probe-mobile: #b39cff;
-    --probe-link: #8fd6d3;
-    --green: #8fd6d3;
-    --red: #f1626e;
-    --chart-download: #5b9bff;
-    --chart-upload: #f0b34a;
+    --sheet-shadow: 0 2px 14px rgb(0 0 0 / 0.28);
+
+    --probe-telecom: #14b8c4;
+    --probe-unicom: #60a5fa;
+    --probe-mobile: #f472b6;
+    --probe-link: #94a3b8;
+    --green: #14b8c4;
+    --red: #f87171;
+    --chart-download: #14b8c4;
+    --chart-upload: #f59e0b;
   }
 }
 
@@ -121,39 +121,31 @@
     background-color: hsl(var(--background));
     color: hsl(var(--foreground));
     font-variant-numeric: tabular-nums;
-    /* 去掉 iOS Safari 点按时的灰色高亮，按钮状态只由自身样式表达 */
     -webkit-tap-highlight-color: transparent;
   }
-  /* 两团很淡的冷色光晕，固定在视口里，供毛玻璃卡片透出 */
-  body::before {
-    content: "";
-    position: fixed;
-    inset: 0;
-    z-index: -1;
-    pointer-events: none;
-    background:
-      radial-gradient(40vw 34vw at 12% 8%, var(--glow-a), transparent 70%),
-      radial-gradient(44vw 38vw at 92% 62%, var(--glow-b), transparent 70%);
+  ::selection {
+    background-color: hsl(var(--brand) / 0.24);
+  }
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background-color: hsl(var(--faint-foreground) / 0.35);
+    border-radius: 999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: hsl(var(--faint-foreground) / 0.55);
   }
 }
 
 @layer components {
-  /* 轻薄毛玻璃：半透明底 + 背景模糊 + 一圈细亮边与顶部高光 */
-  .glass {
-    background-color: var(--glass);
-    -webkit-backdrop-filter: blur(22px) saturate(150%);
-    backdrop-filter: blur(22px) saturate(150%);
-    box-shadow:
-      inset 0 0 0 1px var(--glass-edge),
-      inset 0 1px 0 var(--glass-top),
-      var(--glass-shadow);
-  }
-  /* 系统要求减少透明度时退回实色卡片 */
-  @media (prefers-reduced-transparency: reduce) {
-    .glass {
-      background-color: hsl(var(--card));
-      -webkit-backdrop-filter: none;
-      backdrop-filter: none;
-    }
+  /* 实色纸墨面板：靠色调差与柔和阴影建立层次，无白边描边 */
+  .surface-sheet {
+    background-color: hsl(var(--sheet));
+    box-shadow: var(--sheet-shadow);
   }
 }

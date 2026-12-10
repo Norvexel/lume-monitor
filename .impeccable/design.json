@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-10T05:55:00Z",
+  "title": "Design System: Lume",
+  "extensions": {
+    "colorMeta": {
+      "limestone-ground": { "role": "neutral", "displayName": "Warm Limestone Ground", "canonical": "hsl(48 11% 91%)", "tonalRamp": ["#f8f8f5", "#f0efe9", "#eae9e4", "#e5e4de"] },
+      "obsidian-ground": { "role": "neutral", "displayName": "Obsidian Ink Ground", "canonical": "hsl(220 18% 7%)", "tonalRamp": ["#202531", "#1b1f29", "#151820", "#0e1014"] },
+      "harbour-teal-light": { "role": "primary", "displayName": "Lume Harbour Teal (Light)", "canonical": "hsl(184 100% 28%)", "tonalRamp": ["#00aab5", "#00848e", "#00626a"] },
+      "harbour-teal-dark": { "role": "primary", "displayName": "Lume Harbour Teal (Dark)", "canonical": "hsl(184 82% 42%)", "tonalRamp": ["#38dde8", "#14b8c4", "#00848e"] }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Detail Hero Title", "purpose": "Node detail page headline." },
+      "title": { "displayName": "Matrix Node Title", "purpose": "Primary node identifier in fleet matrix rows." },
+      "body": { "displayName": "Telemetry Body", "purpose": "Carrier latencies, resource percentages, and metadata with tabular-nums." },
+      "label": { "displayName": "Column Header & Filter", "purpose": "Matrix column headers, filter tabs, and micro badges." }
+    },
+    "shadows": [
+      { "name": "sheet-light", "value": "0 1px 3px rgb(23 25 28 / 0.07), 0 8px 24px -6px rgb(23 25 28 / 0.05)", "purpose": "Soft paper elevation for Warm Limestone sheets." },
+      { "name": "sheet-dark", "value": "0 2px 14px rgb(0 0 0 / 0.28)", "purpose": "Quiet depth separation for Obsidian Ink sheets." }
+    ],
+    "motion": [
+      { "name": "ease-out-ui", "value": "cubic-bezier(0.23, 1, 0.32, 1)", "purpose": "Chevron rotation and control state transitions (150ms)." }
+    ],
+    "breakpoints": [
+      { "name": "sm", "value": "640px" },
+      { "name": "md", "value": "768px" },
+      { "name": "lg", "value": "1080px" },
+      { "name": "xl", "value": "1280px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Signal Matrix Sheet",
+      "kind": "card",
+      "refersTo": "sheet-container",
+      "description": "Elevated Warm Limestone / Obsidian Ink container holding the sortable 7-column VPS fleet matrix.",
+      "html": "<div class=\"ds-sheet\"><div class=\"ds-row\"><strong>Hybrid-Singapore</strong><span>在线 53 天 5 小时</span><span>129 ms</span><span class=\"ds-loss\">20%</span></div></div>",
+      "css": ".ds-sheet{background:#f8f8f5;color:#17191c;border-radius:13px;box-shadow:0 1px 3px rgba(23,25,28,.07),0 8px 24px -6px rgba(23,25,28,.05);overflow:hidden;font-family:system-ui,sans-serif;font-variant-numeric:tabular-nums}.ds-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 18px;font-size:13px}.ds-loss{background:rgba(200,30,30,.12);color:#c81e1e;font-weight:600;font-size:11px;padding:2px 6px;border-radius:4px}"
+    },
+    {
+      "name": "Segmented Filter Rail",
+      "kind": "nav",
+      "refersTo": "segmented-rail",
+      "description": "Recessed well track with elevated active pill used for region filters and detail time ranges.",
+      "html": "<div class=\"ds-rail\"><button class=\"ds-tab is-active\">全部 (6)</button><button class=\"ds-tab\">异常与偏高 (2)</button></div>",
+      "css": ".ds-rail{display:inline-flex;gap:2px;padding:3px;border-radius:9px;background:#e5e4de;font-family:system-ui,sans-serif}.ds-tab{border:0;background:transparent;color:#555b66;font-size:12.5px;padding:5px 11px;border-radius:7px}.ds-tab.is-active{background:#f8f8f5;color:#17191c;font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.08)}"
+    }
+  ],
+  "narrative": {
+    "northStar": "Warm Limestone & Obsidian Ink Signal Matrix",
+    "overview": "Lume replaces decorative glass cards with a full-width Swiss-precision Signal Matrix that surfaces fleet health, 3-carrier 24h waveforms, and resource pressure at a glance across desktop and mobile.",
+    "keyCharacteristics": [
+      "Zero white border rings and zero decorative background glows",
+      "Warm limestone light mode (#eae9e4 ground + #f8f8f5 sheet) eliminates flat white-slab dullness",
+      "Smooth 24h SVG area-line waveforms with spike dots plus expandable 24h bar drawers",
+      "Mobile < 768px transforms cleanly into a 3-column stacked ledger with zero horizontal overflow"
+    ],
+    "rules": [
+      { "name": "The Tonal Sheet Rule", "body": "Separate layers via warm limestone / obsidian tonal steps and soft ambient shadow rather than 1px white outlines.", "section": "elevation" },
+      { "name": "The Semantic Reserve Rule", "body": "Reserve amber and crimson strictly for resource thresholds (>=75%) and packet loss; keep healthy telemetry calm.", "section": "colors" }
+    ],
+    "dos": [
+      "Do use tabular-nums on all monitoring readouts",
+      "Do keep strict CSP compliance (style-src 'self')"
+    ],
+    "donts": [
+      "Don't add 1px white border rings around cards or buttons",
+      "Don't add colorful radial glows or noisy backgrounds"
+    ]
+  }
+}

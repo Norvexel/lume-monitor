@@ -15,7 +15,7 @@ export function useTheme() {
       document.documentElement.classList.toggle("dark", value === "dark");
       document
         .querySelector('meta[name="theme-color"]')
-        ?.setAttribute("content", value === "light" ? "#ffffff" : "#09090b");
+        ?.setAttribute("content", value === "light" ? "#eae9e4" : "#0e1014");
       try {
         localStorage.setItem("vpsmon-theme", value);
       } catch {

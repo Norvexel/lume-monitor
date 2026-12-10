@@ -12,13 +12,13 @@ module.exports = {
   },
   theme: {
     extend: {
-      // 拉丁字符与数字使用打包的 IBM Plex Sans Condensed，中文回落到系统字体
+      // 中文与拉丁统一使用清晰无衬线系统栈，配合 tabular-nums 保证监控数值列严格对齐
       fontFamily: {
         sans: [
-          '"IBM Plex Sans Condensed"',
           '"PingFang SC"',
+          '"Hiragino Sans GB"',
           '"Microsoft YaHei UI"',
-          '"Microsoft YaHei"',
+          '"Segoe UI"',
           ...defaultTheme.fontFamily.sans,
         ],
       },
@@ -29,6 +29,11 @@ module.exports = {
           warn: "hsl(var(--status-warn))",
           bad: "hsl(var(--status-bad))",
         },
+        // 矩阵专用层次表面
+        sheet: "hsl(var(--sheet))",
+        "sheet-alt": "hsl(var(--sheet-alt))",
+        "sheet-expand": "hsl(var(--sheet-expand))",
+        well: "hsl(var(--well))",
         // 第三档文字灰：单位、箭头、时间、坐标轴等辅助信息
         faint: "hsl(var(--faint-foreground))",
         bar: "hsl(var(--bar))",

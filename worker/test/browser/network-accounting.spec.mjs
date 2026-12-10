@@ -7,13 +7,17 @@ test.afterAll(async()=>{server.closeAllConnections?.();await new Promise(resolve
 async function setHidden(page,hidden) {
  await page.evaluate(value=>{Object.defineProperty(document,"hidden",{configurable:true,get:()=>value});document.dispatchEvent(new Event("visibilitychange"));},hidden);
 }
+async function openDetail(row) {
+ if((await row.getAttribute("data-expanded"))!=="true")await row.locator(".matrix-row-main").click();
+ await row.locator(".open-detail-button").click();
+}
 test("hidden dashboard pauses polling and resumes without duplicate requests or reviving expired authentication",async({page})=>{
  await page.clock.install();
  let requests=0,expired=false;
  page.on("request",request=>{if(request.url().includes("/api/v1/dashboard/"))requests++;});
  await page.route("**/api/v1/dashboard/latest",route=>expired ? route.fulfill({status:401,json:{error:"unauthorized"}}) : route.continue());
  await page.goto(`${origin}/dashboard/`,{waitUntil:"networkidle"});
- await page.locator(".node-card").first().click();
+ await openDetail(page.locator(".node-card").first());
  await expect(page.locator("#detail-content")).toBeVisible();
  await page.waitForLoadState("networkidle");
  await setHidden(page,true);const paused=requests;
@@ -52,7 +56,7 @@ test("cycle totals reuse the traffic row without hover text and the facts list t
  const traffic=card.locator(".node-network-row").nth(1);
  await expect(traffic).toContainText("周期流量");await expect(traffic).toContainText("↑ 2.00 GB");await expect(traffic).toContainText("↓ 1.00 GB");
  await expect(traffic).not.toHaveAttribute("title",/./);
- await card.click();
+ await openDetail(card);
  const facts=page.locator("#detail-facts");await expect(facts).toContainText("eth0、ens192");await expect(facts).not.toContainText("流量周期");
  expect(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1)).toBe(false);
  const overflow=await facts.locator("dd").evaluateAll(values=>values.some(value=>value.scrollWidth>value.clientWidth+1));expect(overflow).toBe(false);
@@ -64,7 +68,7 @@ test("unavailable interface measurements remain unknown instead of displaying ze
   const response=await route.fetch();const data=await response.json();Object.assign(data.nodes[0].metrics,{network_valid:false,network_interfaces:[],network_rx_rate_bps:null,network_tx_rate_bps:null});await route.fulfill({response,json:data});
  });
  await page.goto(`${origin}/dashboard/`,{waitUntil:"networkidle"});const card=page.locator(".node-card").first();
- await expect(card.locator(".node-network-row").nth(1)).toContainText("↑ —");await card.click();await expect(page.locator("#detail-facts")).toContainText("无法识别，请配置网卡");
+ await expect(card.locator(".node-network-row").nth(1)).toContainText("↑ —");await openDetail(card);await expect(page.locator("#detail-facts")).toContainText("无法识别，请配置网卡");
 });
 
 test("a node without a reported cycle shows unknown traffic",async({page})=>{

@@ -47,7 +47,7 @@ npm run format:frontend    # 统一 Vue / TypeScript / CSS 格式
 
 组件不直接请求 API。异步响应须检查所属会话和节点；监听器、计时器、拖拽实例及图表的尺寸监听在所属作用域销毁时清理。注释说明约束和取舍，不重复代码含义。
 
-界面基于 Tailwind CSS 3 与 shadcn-vue 的组件和主题变量。`tailwind.config.js` 的 `content` 使用 `relative: true`，因为 npm 脚本的工作目录是 `worker/` 而不是 `frontend/`。手机与电脑使用相同的控件尺寸。主题变量在 `styles/globals.css`：中性灰底色，卡片为半透明毛玻璃（`.glass`，系统开启“减少透明度”时退回实色），页面背景有两团固定的冷色光晕；深色模式的 `--border`、`--input` 自带透明度，不要再加 `/xx` 透明度修饰。文字只用三档灰：`foreground` 用于名称和主要数值，`muted-foreground` 用于标签和次要数值，`faint` 用于单位、箭头、时间戳、计数和坐标轴，不用透明度修饰另调灰度。颜色只用来表示异常：首页光带的格子和资源细条超阈值时用 `status-warn`、`status-bad`，数值文字一律不着色；`brand` 只用于在线圆点和服务正常图标。拉丁字符与数字使用打包的 IBM Plex Sans Condensed（`@fontsource/ibm-plex-sans-condensed`），中文回落系统字体。
+界面基于 Tailwind CSS 3 与 shadcn-vue 基础组件（`button`、`card`）及设计规范 [DESIGN.md](../../DESIGN.md)。`tailwind.config.js` 的 `content` 使用 `relative: true`，因为 npm 脚本的工作目录是 `worker/` 而不是 `frontend/`。主题变量定义在 `styles/globals.css`，采用「暖石灰岩（浅色）/ 黑曜墨（深色）」实色纸墨分层体系（`.surface-sheet`、`--sheet`、`--sheet-alt`、`--sheet-expand`、`--well`），无彩色背景光晕与白色外描边；`--border`、`--input` 自带透明度，不要再加 `/xx` 透明度修饰。文字按 `foreground`、`muted-foreground`、`faint` 三档灰度分层，全局启用 `tabular-nums` 保证监控列数值对齐；品牌海港青（`brand`）用于标识、健康波形与聚焦态，琥珀（`status-warn`）和绯红（`status-bad`）仅用于资源超阈值与丢包异常。字体直接使用系统中文与无衬线栈，不额外打包外部字体包。首页采用全宽信号矩阵表（移动端自动转为 3 列堆叠台账），行内展示三网 24h 平滑 SVG 波形（`WaveformSpark.vue`），点击行展开完整 24h 探针光带与硬件规格抽屉，通过抽屉内独立入口进入多时间段历史图表页。
 
 `worker/public/dashboard/`、`worker/public/demo/` 是构建产物，不提交 Git；修改组件后重新构建。SVG 图表随详情按需加载，生产包不依赖外部 CDN；图表按容器宽度绘制，提示内容使用 Vue 模板转义，缺测保留断线。节点排序沿用原浏览器设置键（旧版的显示名、背景等字段读取时会被忽略），`/dashboard/?node=...` 链接继续有效。
 

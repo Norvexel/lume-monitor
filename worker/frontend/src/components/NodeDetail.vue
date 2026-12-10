@@ -80,10 +80,10 @@ const rateSeries = computed<ChartSeries[]>(() => {
         <span aria-hidden="true">←</span> 返回节点列表
       </button>
 
-      <!-- 未选中项不设悬停样式，避免触屏点按后状态残留 -->
+      <!-- 分段切换器：与首页筛选栏共用 bg-well / bg-sheet 层次 -->
       <div
         id="detail-range-switch"
-        class="glass inline-flex h-9 w-fit select-none items-center gap-0.5 rounded-[10px] p-[3px]"
+        class="inline-flex h-9 w-fit select-none items-center gap-0.5 rounded-[9px] bg-well p-[3px]"
         aria-label="历史时间范围"
       >
         <button
@@ -91,11 +91,11 @@ const rateSeries = computed<ChartSeries[]>(() => {
           :key="range.hours"
           type="button"
           :data-hours="range.hours"
-          class="inline-flex h-full items-center justify-center whitespace-nowrap rounded-[7px] px-2.5 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 sm:px-3"
+          class="inline-flex h-full items-center justify-center whitespace-nowrap rounded-[7px] px-2.5 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-3"
           :class="
             hours === range.hours
-              ? 'bg-[var(--glass-hover)] font-medium text-foreground shadow-[inset_0_0_0_1px_var(--glass-edge)]'
-              : 'text-muted-foreground'
+              ? 'bg-sheet font-semibold text-foreground shadow-sm'
+              : 'text-muted-foreground hover:text-foreground'
           "
           :aria-pressed="hours === range.hours"
           @click="emit('range', range.hours)"
@@ -151,7 +151,7 @@ const rateSeries = computed<ChartSeries[]>(() => {
     <div
       v-if="loading || error"
       id="detail-loading"
-      class="glass flex h-32 w-full items-center justify-center rounded-2xl text-sm text-muted-foreground"
+      class="surface-sheet flex h-32 w-full items-center justify-center rounded-[13px] text-sm text-muted-foreground"
       role="status"
     >
       {{ error || `正在读取 ${node.label} 的历史数据…` }}

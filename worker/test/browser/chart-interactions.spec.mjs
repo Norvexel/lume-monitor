@@ -41,7 +41,9 @@ test("failure-only histories keep the loss bands and selection works with duplic
     await route.fulfill({ response, json: data });
   });
   await page.goto(`${origin}/dashboard/`, { waitUntil: "networkidle" });
-  await page.locator(".node-card").first().click();
+  const firstRow = page.locator(".node-card").first();
+  await firstRow.locator(".matrix-row-main").click();
+  await firstRow.locator(".open-detail-button").click();
   // 没有任何成功的延迟样本时不画曲线，但图表照常显示 5 条线路的丢包时段
   await expect(page.locator("#latency-empty")).toHaveCount(0);
   await expect(page.locator("#latency-plot svg")).toBeVisible();

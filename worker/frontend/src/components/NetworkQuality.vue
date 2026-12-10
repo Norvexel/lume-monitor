@@ -100,11 +100,11 @@ function toggleProbe(name: string) {
           v-for="chip in chips"
           :key="chip.name"
           type="button"
-          class="detail-probe-card inline-flex h-7 max-w-full select-none items-center gap-1.5 rounded-lg px-2.5 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          class="detail-probe-card inline-flex h-7 max-w-full select-none items-center gap-1.5 rounded-[7px] px-2.5 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           :class="
             selected.has(chip.name)
-              ? 'bg-[var(--glass-hover)] text-foreground shadow-[inset_0_0_0_1px_var(--glass-edge)]'
-              : 'text-faint'
+              ? 'bg-well font-medium text-foreground'
+              : 'text-faint hover:text-muted-foreground'
           "
           :data-detail-probe="chip.name"
           :aria-pressed="selected.has(chip.name)"

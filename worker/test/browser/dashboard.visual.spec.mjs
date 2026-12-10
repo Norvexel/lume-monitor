@@ -27,7 +27,7 @@ test("public demo works without authentication or telemetry requests", async ({ 
   await page.goto(`${previewOrigin}/demo/`, { waitUntil: "networkidle" });
   await expect(page.locator(".node-card")).toHaveCount(6);
   await expect(page.locator("#demo-notice")).toContainText("虚构数据");
-  await page.locator('.node-card[data-node="transit-la"]').click();
+  await openNodeDetail(page.locator('.node-card[data-node="transit-la"]'));
   await expect(page.locator("#node-detail")).toBeVisible();
   // 服务只显示状态图标与名称，状态文字保留在 aria-label / title 中
   await expect(page.locator(".detail-service")).toHaveText(["nftables"]);
@@ -46,6 +46,13 @@ test("public demo works without authentication or telemetry requests", async ({ 
   expect(errors).toEqual([]);
 });
 
+async function openNodeDetail(row) {
+  if ((await row.getAttribute("data-expanded")) !== "true") {
+    await row.locator(".matrix-row-main").click();
+  }
+  await row.locator(".open-detail-button").click();
+}
+
 async function openDashboard(page) {
   await page.clock.install({ time: FIXED_TIME });
   await page.goto(`${previewOrigin}/dashboard/`, { waitUntil: "networkidle" });
@@ -63,7 +70,7 @@ for (const online of [true, false]) {
       await route.fulfill({ response, json: data });
     });
     await openDashboard(page);
-    await page.locator(".node-card").first().click();
+    await openNodeDetail(page.locator(".node-card").first());
     // 节点只有“在线 + 运行时长”和置灰的“下线”两种状态
     await expect(page.locator("#detail-hero .node-status")).toHaveText(online ? /^\s*在线\s+\d/ : "下线");
     await expect(page.locator(".detail-service")).toHaveCount(1);
@@ -83,90 +90,48 @@ async function expectNoHorizontalOverflow(page) {
   expect(geometry.bodyWidth).toBeLessThanOrEqual(geometry.viewport + 1);
 }
 
-// 卡片是一个整体：没有内嵌面板、国旗、页脚；头部单行（名称 | 地区、在线时长），资源区以一条分割线隔开。
-// 每条线路一行：名称 | 24 格光带（每格 1 小时）| 延迟 | 丢包率，四项等距；光带格宽等分，格高表示相对延迟。
+// 信号矩阵行：桌面端 7 列对齐，移动端自动堆叠；主行展示三网 24h 波形与资源刻度，点击左侧箭头可内联展开全部探针光带。
 async function expectCompactNodeCards(page) {
-  const firstCard = page.locator(".node-card").first();
-  await expect(firstCard.locator(".node-network-row")).toHaveCount(2);
-  // 全部探测都上首页：三网 + 两条节点互联
-  await expect(firstCard.locator(".probe-row")).toHaveCount(5);
-  // 节点互联只显示目标节点名称
-  await expect(firstCard.locator(".probe-row").last().locator(".probe-name")).toHaveText("Egress-Las-Vegas");
-  await expect(firstCard.locator(".node-status")).toHaveText(/^\s*在线\s+\d/);
-  await expect(firstCard.locator('.probe-row [data-value="latency"]')).toHaveCount(5);
-  await expect(firstCard.locator('.probe-row [data-value="loss"]')).toHaveCount(5);
-  await expect(firstCard.locator('.probe-row [data-metric="latency"] .energy-cell')).toHaveCount(5 * 24);
-  await expect(firstCard.locator('[data-metric="loss"]')).toHaveCount(0);
-  // 四项之间的间距相同
-  const gaps = await firstCard.locator(".probe-row").first().evaluate((row) => {
-    const boxes = [...row.children].map((child) => child.getBoundingClientRect());
-    return boxes.slice(1).map((box, index) => box.left - boxes[index].right);
-  });
-  expect(gaps).toHaveLength(3);
-  expect(Math.max(...gaps) - Math.min(...gaps)).toBeLessThanOrEqual(1);
-  // 同一张卡片内所有行的光带左右对齐、行高一致
-  const ribbons = await firstCard.locator('.probe-row [data-metric="latency"]').evaluateAll((grids) => ({
-    lefts: [...new Set(grids.map((grid) => Math.round(grid.getBoundingClientRect().left)))],
-    rights: [...new Set(grids.map((grid) => Math.round(grid.getBoundingClientRect().right)))],
-  }));
-  expect(ribbons.lefts).toHaveLength(1);
-  expect(ribbons.rights).toHaveLength(1);
-  const rowHeights = await firstCard
-    .locator(".probe-row")
-    .evaluateAll((rows) => [...new Set(rows.map((row) => Math.round(row.getBoundingClientRect().height)))]);
-  expect(rowHeights).toHaveLength(1);
-  const layout = await page.locator(".node-card").evaluateAll((cards) =>
-    cards.map((card) => {
-      const cardRect = card.getBoundingClientRect();
-      const values = [...card.querySelectorAll(".node-network-row span")];
-      const cells = [...card.querySelectorAll(".energy-cell")].map((cell) => cell.getBoundingClientRect());
-      const ribbon = card.querySelector('[data-metric="latency"]')?.getBoundingClientRect();
+  const firstRow = page.locator(".node-card").first();
+  await expect(firstRow.locator(".node-network-row")).toHaveCount(2);
+  await expect(firstRow.locator(".node-status")).toHaveText(/^\s*在线\s+\d/);
+  await expect(firstRow.locator('[data-metric="latency"] svg')).toHaveCount(3);
+  await expect(firstRow.locator('[data-value="latency"]')).toHaveCount(3);
+  await expect(firstRow.locator('[data-value="loss"]')).toHaveCount(3);
+
+  const layout = await page.locator(".node-card").evaluateAll((rows) =>
+    rows.map((row) => {
+      const rect = row.getBoundingClientRect();
       return {
-        height: cardRect.height,
-        titleSize: parseFloat(getComputedStyle(card.querySelector(".node-title")).fontSize),
-        clippedValues: values
-          .filter((value) => value.scrollWidth > value.clientWidth + 1)
-          .map((value) => value.textContent),
-        nestedPanels: [...card.querySelectorAll("*")].filter((element) => {
-          const style = getComputedStyle(element);
-          const rect = element.getBoundingClientRect();
-          return (
-            parseFloat(style.borderTopWidth) > 0 &&
-            parseFloat(style.borderBottomWidth) > 0 &&
-            rect.width > 80 &&
-            rect.height > 32
-          );
-        }).length,
-        graphics: card.querySelectorAll("svg, img").length,
-        footerText: /前更新|线路中转机/.test(card.textContent),
-        cellHeights: cells.map((cell) => cell.height),
-        ribbonHeight: ribbon?.height ?? 0,
-        cellWidths: cells.map((cell) => cell.width),
-        dividers: [...card.querySelectorAll("section, footer")].filter(
-          (section) => parseFloat(getComputedStyle(section).borderTopWidth) > 0,
-        ).length,
-        probeText: card.querySelector(".probe-row")?.parentElement?.parentElement?.textContent ?? "",
+        height: rect.height,
+        titleSize: parseFloat(getComputedStyle(row.querySelector(".node-title")).fontSize),
+        footerText: /前更新|线路中转机/.test(row.textContent),
       };
     }),
   );
-  expect(layout[0].dividers).toBe(1);
-  const maxHeight = page.viewportSize().width <= 760 ? 420 : 440;
-  for (const card of layout) {
-    expect(card.height).toBeLessThan(maxHeight);
-    expect(card.titleSize).toBeGreaterThanOrEqual(16);
-    expect(card.clippedValues).toEqual([]);
-    expect(card.nestedPanels).toBe(0);
-    expect(card.graphics).toBe(0);
-    expect(card.footerText).toBe(false);
-    if (card.cellWidths.length) {
-      // 格高在光带高度的 30%–100% 之间
-      expect(Math.max(...card.cellHeights)).toBeLessThanOrEqual(card.ribbonHeight + 0.5);
-      expect(Math.min(...card.cellHeights)).toBeGreaterThanOrEqual(card.ribbonHeight * 0.3 - 0.5);
-      expect(Math.min(...card.cellWidths)).toBeGreaterThanOrEqual(2);
-      expect(Math.max(...card.cellWidths) - Math.min(...card.cellWidths)).toBeLessThanOrEqual(1);
-    }
-    expect(card.probeText).not.toMatch(/目标|24H/);
+  const maxHeight = page.viewportSize().width < 768 ? 220 : 120;
+  for (const row of layout) {
+    expect(row.height).toBeLessThan(maxHeight);
+    expect(row.titleSize).toBeGreaterThanOrEqual(13.5);
+    expect(row.footerText).toBe(false);
   }
+}
+
+async function expectInlineProbeDrawer(page) {
+  const firstRow = page.locator(".node-card").first();
+  await firstRow.locator(".matrix-row-main").click();
+  await expect(firstRow).toHaveAttribute("data-expanded", "true");
+  // 全部探测都可在内联抽屉中展开查看：三网 + 两条节点互联
+  await expect(firstRow.locator(".probe-row")).toHaveCount(5);
+  await expect(firstRow.locator(".probe-row").last().locator(".probe-name")).toHaveText(
+    "Egress-Las-Vegas",
+  );
+  await expect(firstRow.locator('.probe-row [data-metric="latency"] .energy-cell')).toHaveCount(
+    5 * 24,
+  );
+  await expectNoHorizontalOverflow(page);
+  await firstRow.locator(".matrix-row-main").click();
+  await expect(firstRow).toHaveAttribute("data-expanded", "false");
 }
 
 async function expectSmallPhoneAndLandscapeLayout(page) {
@@ -202,17 +167,17 @@ test("fleet page keeps its visual and responsive contract", async ({ page }, tes
   await openDashboard(page);
   await expectNoHorizontalOverflow(page);
   await expectCompactNodeCards(page);
+  await expectInlineProbeDrawer(page);
   await expect(page.locator("#settings-button")).toHaveCount(0);
   await expect(page.locator("#summary-strip")).toHaveCount(0);
-  await expect(page.locator("#fleet-view")).not.toContainText(/拖动可调整顺序|节点$/);
-  // 顶栏吸顶、透明，只做背景模糊，让页面背景的光晕连续透出
+  await expect(page.locator("#fleet-view")).not.toContainText(/拖动可调整顺序/);
+  // 顶栏吸顶并带背景模糊
   const header = await page.locator("header").first().evaluate((element) => {
     const style = getComputedStyle(element);
-    return { position: style.position, backdrop: style.backdropFilter, background: style.backgroundColor };
+    return { position: style.position, backdrop: style.backdropFilter };
   });
   expect(header.position).toBe("sticky");
   expect(header.backdrop).toMatch(/blur/);
-  expect(header.background).toMatch(/rgba\(0, 0, 0, 0\)|transparent/);
   // 搜索框在顶栏右侧、宽度有限；手机竖屏不显示
   if (page.viewportSize().width >= 640) {
     const search = await page.locator("#node-search").boundingBox();
@@ -237,7 +202,7 @@ test("fleet page keeps its visual and responsive contract", async ({ page }, tes
 
 test("node detail renders charts, color keys and mobile controls", async ({ page }, testInfo) => {
   await openDashboard(page);
-  await page.locator(".node-card").first().click();
+  await openNodeDetail(page.locator(".node-card").first());
   await expect(page.locator("#node-detail")).toBeVisible();
   await expect(page.locator("#latency-plot svg")).toBeVisible();
   await expect(page.locator("#traffic-plot svg")).toBeVisible();
@@ -313,7 +278,7 @@ test("node detail renders charts, color keys and mobile controls", async ({ page
 
 test("probe chips show their state immediately and drive the latency curves and loss bands", async ({ page }, testInfo) => {
   await openDashboard(page);
-  await page.locator(".node-card").first().click();
+  await openNodeDetail(page.locator(".node-card").first());
   // 点击后指针仍停在按钮上（触屏上悬停状态会一直保留），状态也必须立即正确显示
   const press = (locator) => (testInfo.project.use.hasTouch ? locator.tap() : locator.click());
 
@@ -349,10 +314,11 @@ test("a node with a single probe still shows its ribbon, loss value and loss ban
   });
   await openDashboard(page);
   const card = page.locator(".node-card").first();
+  await expect(card.locator('[data-metric="latency"]')).toHaveCount(1);
+  await expect(card.locator('[data-value="loss"]')).toHaveCount(1);
+  await card.locator(".matrix-row-main").click();
   await expect(card.locator(".probe-row")).toHaveCount(1);
-  await expect(card.locator('.probe-row [data-metric="latency"]')).toHaveCount(1);
-  await expect(card.locator('.probe-row [data-value="loss"]')).toHaveCount(1);
-  await card.click();
+  await card.locator(".open-detail-button").click();
   await expect(page.locator("#latency-plot svg")).toBeVisible();
   await expect(page.locator("#latency-plot .loss-bands [data-band]")).toHaveCount(1);
 });

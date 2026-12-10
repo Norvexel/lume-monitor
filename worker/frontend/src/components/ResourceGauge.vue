@@ -9,34 +9,42 @@ const props = withDefaults(
     value?: number | null;
     warning?: number;
     critical?: number;
+    compact?: boolean;
   }>(),
-  { warning: 70, critical: 85 },
+  { warning: 75, critical: 90, compact: false },
 );
 
 const value = computed(() => clamp(props.value, 0, 100));
 
-// 数值保持正文色，只有细条在占用偏高时着色
 const barClass = computed(() => {
   if (value.value >= props.critical) return "bg-status-bad";
   if (value.value >= props.warning) return "bg-status-warn";
-  return "bg-muted-foreground/45";
+  return "bg-brand";
+});
+
+const valueClass = computed(() => {
+  if (value.value >= props.critical) return "text-status-bad";
+  if (value.value >= props.warning) return "text-status-warn";
+  return "text-foreground";
 });
 </script>
 
 <template>
   <div
-    class="flex min-w-0 flex-col gap-1.5"
+    class="flex min-w-0 flex-col gap-1"
     role="progressbar"
     :aria-label="`${label} ${value.toFixed(1)}%`"
     aria-valuemin="0"
     aria-valuemax="100"
     :aria-valuenow="value.toFixed(1)"
   >
-    <div class="flex items-baseline justify-between gap-2 text-[12.5px] leading-none">
-      <span class="text-muted-foreground">{{ shortLabel }}</span>
-      <span class="font-medium">{{ value.toFixed(0) }}%</span>
+    <div class="flex items-baseline gap-1 text-[12px] leading-none tabular-nums">
+      <span class="text-[11px] text-faint" :class="compact ? 'md:hidden' : ''">
+        {{ shortLabel }}
+      </span>
+      <span class="font-semibold" :class="valueClass">{{ value.toFixed(0) }}%</span>
     </div>
-    <div class="h-0.5 overflow-hidden rounded-full bg-track">
+    <div class="h-[4px] overflow-hidden rounded-full bg-track">
       <div class="h-full rounded-full" :class="barClass" :style="{ width: `${value}%` }"></div>
     </div>
   </div>

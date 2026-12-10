@@ -107,3 +107,11 @@ outputs/
 Thumbs.db
 .idea/
 .vscode/
+
+# Impeccable ephemeral runtime artifacts (keep config.json, design.json, surfaces/)
+**/.impeccable/config.local.json
+**/.impeccable/review/
+**/.impeccable/prototypes/
+**/.impeccable/questions/
+**/.impeccable/mocks/
+**/.impeccable/*.png
