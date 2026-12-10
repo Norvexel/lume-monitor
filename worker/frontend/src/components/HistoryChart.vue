@@ -193,13 +193,13 @@ const bounds = computed(() => {
 function tickLabel(val: number) {
   return `${Math.round(val / 1024 ** rateUnitIndex.value)}${axisUnit.value}`;
 }
-// 12px 界面字体下各字符的近似宽度（数字为 tabular-nums 等宽）；SVG 文字不会换行，
-// 纵轴宽度按最长刻度估算，保证单位完整显示、不被左边缘截断
-const GLYPH_WIDTH: Record<string, number> = { m: 10.5, M: 10, "%": 10.5, "/": 5, s: 6.5 };
+// 12px 无衬线字体（兼容 Windows / macOS / Linux DejaVu Sans）下各字符的近似宽度；
+// SVG 文字不会换行，纵轴宽度按最长刻度加 3px 安全裕量估算，避免跨平台字宽差异导致左边缘裁切
+const GLYPH_WIDTH: Record<string, number> = { m: 11.5, M: 11, "%": 11.5, "/": 5.5, s: 7 };
 function labelWidth(label: string) {
-  let total = 0;
+  let total = 3;
   for (const char of label)
-    total += GLYPH_WIDTH[char] ?? (/[0-9.]/.test(char) ? 7.2 : /[A-Z]/.test(char) ? 8.5 : 7);
+    total += GLYPH_WIDTH[char] ?? (/[0-9.]/.test(char) ? 8 : /[A-Z]/.test(char) ? 9 : 7.5);
   return total;
 }
 const padding = computed(() => {

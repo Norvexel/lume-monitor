@@ -67,7 +67,7 @@ const fleetStats = computed(() => {
           <button
             v-if="fleetStats.alertNode"
             type="button"
-            class="inline-flex max-w-[260px] items-center gap-1.5 rounded-[7px] bg-status-bad/15 px-2.5 py-1 text-[12px] font-semibold text-status-bad transition-opacity hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            class="hidden max-w-[260px] items-center gap-1.5 rounded-[7px] bg-status-bad/15 px-2.5 py-1 text-[12px] font-semibold text-status-bad transition-opacity hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:inline-flex"
             @click="emit('openNode', fleetStats.alertNode.id)"
           >
             <AppIcon name="alert" class="h-3.5 w-3.5 shrink-0" />
