@@ -29,6 +29,26 @@ function average(values: Array<number | null | undefined>): number | null {
   return usable.length ? usable.reduce((sum, value) => sum + value, 0) / usable.length : null;
 }
 
+export function median(values: Array<number | null | undefined>): number | null {
+  const usable = values
+    .filter((value): value is number => typeof value === "number" && Number.isFinite(value))
+    .sort((left, right) => left - right);
+  if (!usable.length) return null;
+  const mid = usable.length >> 1;
+  const raw = usable.length % 2 === 1 ? usable[mid] : (usable[mid - 1] + usable[mid]) / 2;
+  return Math.round(raw * 100) / 100;
+}
+
+export function parseLatencySamples(raw: string | null | undefined): number[] {
+  if (!raw) return [];
+  const samples: number[] = [];
+  for (const part of raw.split(",")) {
+    const value = Number(part);
+    if (Number.isFinite(value)) samples.push(value);
+  }
+  return samples;
+}
+
 export function computeNetworkRates(current: AgentReport, previous: AgentReport | null): NetworkRates {
   if (!previous || current.system.boot_id !== previous.system.boot_id || current.system.network_valid === false || previous.system.network_valid === false ||
       (current.system.network_scope ?? "") !== (previous.system.network_scope ?? "") ||
@@ -198,7 +218,7 @@ export async function compactDailyObservability(env: Env, start: number, end: nu
         dayStart(rows[0].checked_at),
         rows.length,
         successful.length,
-        average(successful.map((row) => row.duration_ms)),
+        median(successful.map((row) => row.duration_ms)),
         attempted > 0 ? (100 * succeeded) / attempted : 0,
         nodeId,
         probeName,

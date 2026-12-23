@@ -7,9 +7,8 @@ test.afterAll(async()=>{server.closeAllConnections?.();await new Promise(resolve
 async function setHidden(page,hidden) {
  await page.evaluate(value=>{Object.defineProperty(document,"hidden",{configurable:true,get:()=>value});document.dispatchEvent(new Event("visibilitychange"));},hidden);
 }
-async function openDetail(row) {
- if((await row.getAttribute("data-expanded"))!=="true")await row.locator(".matrix-row-main").click();
- await row.locator(".open-detail-button").click();
+async function openDetail(card) {
+ await card.click();
 }
 test("hidden dashboard pauses polling and resumes without duplicate requests or reviving expired authentication",async({page})=>{
  await page.clock.install();

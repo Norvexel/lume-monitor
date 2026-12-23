@@ -69,6 +69,8 @@ export interface ProbeHistoryRow {
   probe_name: string;
   timestamp: number;
   latency_ms: number | null;
+  latency_min_ms?: number | null;
+  latency_max_ms?: number | null;
   packet_loss_percent?: number | null;
   success_percent?: number | null;
   attempted_samples?: number | null;
@@ -112,6 +114,8 @@ export interface EnergyBucket {
 export interface ChartPoint {
   x: number;
   y: number | null;
+  lo?: number | null;
+  hi?: number | null;
 }
 export interface ChartSeries {
   id: string;

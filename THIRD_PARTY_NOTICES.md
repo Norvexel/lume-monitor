@@ -36,6 +36,7 @@ ship in [`worker/frontend/static/THIRD_PARTY_NOTICES.txt`](worker/frontend/stati
 
 | Component | Version | License |
 | --- | --- | --- |
+| [@fontsource-variable/inter](https://fontsource.org/fonts/inter) — self-hosted Inter variable font | 5.3.2 | OFL-1.1 |
 | [SortableJS](https://github.com/SortableJS/Sortable) — node-card drag-and-drop ordering | 1.15.7 | MIT |
 | [clsx](https://github.com/lukeed/clsx) | 2.1.1 | MIT |
 | [tailwind-merge](https://github.com/dcastil/tailwind-merge) | 2.6.1 | MIT |
@@ -43,6 +44,11 @@ ship in [`worker/frontend/static/THIRD_PARTY_NOTICES.txt`](worker/frontend/stati
 The components in `worker/frontend/src/components/ui/` follow the structure and
 Tailwind class conventions of [shadcn/ui](https://github.com/shadcn-ui/ui) and
 [shadcn-vue](https://github.com/unovue/shadcn-vue) (MIT License).
+
+The Hampel despike filter and binary-decade logarithmic rate axis helpers in
+`worker/frontend/src/charts/series.ts` are adapted from
+[monitor-probe/monitor-theme-default](https://github.com/monitor-probe/monitor-theme-default)
+(Copyright (c) 2026 stqfdyr, MIT License).
 
 ## prometheus-community/pro-bing v0.9.1
 

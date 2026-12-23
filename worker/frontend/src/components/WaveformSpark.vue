@@ -16,7 +16,7 @@ interface Point {
 }
 
 const WIDTH = 100;
-const HEIGHT = 18;
+const HEIGHT = 16;
 
 const geometry = computed(() => {
   const list = props.cells;
@@ -27,7 +27,7 @@ const geometry = computed(() => {
   const points: Point[] = list.map((cell, index) => {
     const x = count === 1 ? WIDTH / 2 : (index / (count - 1)) * WIDTH;
     const normalized = cell.state === "empty" ? 0.25 : cell.height;
-    const y = HEIGHT - 2 - normalized * (HEIGHT - 5);
+    const y = HEIGHT - 2 - normalized * (HEIGHT - 4);
     return {
       x: Number(x.toFixed(1)),
       y: Number(y.toFixed(1)),
@@ -53,20 +53,20 @@ function cellTitle(cell: RibbonCell) {
 
 <template>
   <svg
-    class="waveform-spark block h-[18px] w-full overflow-visible"
-    :class="alert ? 'text-status-bad' : 'text-brand'"
+    class="waveform-spark block h-[16px] w-full overflow-visible"
+    :class="alert ? 'text-red-500' : 'text-green-500'"
     :viewBox="`0 0 ${WIDTH} ${HEIGHT}`"
     preserveAspectRatio="none"
     role="img"
     :aria-label="`${label} 过去 24 小时延迟波形`"
   >
-    <path v-if="geometry.areaPath" :d="geometry.areaPath" fill="currentColor" fill-opacity="0.13" />
+    <path v-if="geometry.areaPath" :d="geometry.areaPath" fill="currentColor" fill-opacity="0.1" />
     <path
       v-if="geometry.linePath"
       :d="geometry.linePath"
       fill="none"
       stroke="currentColor"
-      stroke-width="1.5"
+      stroke-width="1.4"
       stroke-linejoin="round"
       stroke-linecap="round"
       vector-effect="non-scaling-stroke"
@@ -76,8 +76,8 @@ function cellTitle(cell: RibbonCell) {
       :key="`spike-${idx}`"
       :cx="spike.x"
       :cy="spike.y"
-      r="2.2"
-      :class="spike.cell.state === 'bad' ? 'fill-status-bad' : 'fill-status-warn'"
+      r="1.9"
+      :class="spike.cell.state === 'bad' ? 'fill-red-500' : 'fill-orange-400'"
     >
       <title>{{ cellTitle(spike.cell) }}</title>
     </circle>

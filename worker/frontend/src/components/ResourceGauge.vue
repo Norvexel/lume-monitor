@@ -9,43 +9,39 @@ const props = withDefaults(
     value?: number | null;
     warning?: number;
     critical?: number;
-    compact?: boolean;
   }>(),
-  { warning: 75, critical: 90, compact: false },
+  { warning: 70, critical: 90 },
 );
 
 const value = computed(() => clamp(props.value, 0, 100));
 
+// 与 nezha-dash ServerUsageBar.tsx 完全一致：> 90 红，> 70 橙，其余绿
 const barClass = computed(() => {
-  if (value.value >= props.critical) return "bg-status-bad";
-  if (value.value >= props.warning) return "bg-status-warn";
-  return "bg-brand";
-});
-
-const valueClass = computed(() => {
-  if (value.value >= props.critical) return "text-status-bad";
-  if (value.value >= props.warning) return "text-status-warn";
-  return "text-foreground";
+  if (value.value > props.critical) return "bg-red-500";
+  if (value.value > props.warning) return "bg-orange-400";
+  return "bg-green-500";
 });
 </script>
 
 <template>
   <div
-    class="flex min-w-0 flex-col gap-1"
+    class="flex min-w-0 flex-col gap-0.5"
     role="progressbar"
     :aria-label="`${label} ${value.toFixed(1)}%`"
     aria-valuemin="0"
     aria-valuemax="100"
     :aria-valuenow="value.toFixed(1)"
   >
-    <div class="flex items-baseline gap-1 text-[12px] leading-none tabular-nums">
-      <span class="text-[11px] text-faint" :class="compact ? 'md:hidden' : ''">
-        {{ shortLabel }}
-      </span>
-      <span class="font-semibold" :class="valueClass">{{ value.toFixed(0) }}%</span>
+    <p class="text-xs leading-tight text-muted-foreground">{{ shortLabel }}</p>
+    <div class="flex items-center text-xs font-semibold leading-tight tabular-nums text-foreground">
+      {{ value.toFixed(1) }}%
     </div>
-    <div class="h-[4px] overflow-hidden rounded-full bg-track">
-      <div class="h-full rounded-full" :class="barClass" :style="{ width: `${value}%` }"></div>
+    <div class="mt-0.5 h-[3px] w-full overflow-hidden rounded-sm bg-secondary">
+      <div
+        class="h-full rounded-sm transition-all"
+        :class="barClass"
+        :style="{ width: `${value}%` }"
+      ></div>
     </div>
   </div>
 </template>

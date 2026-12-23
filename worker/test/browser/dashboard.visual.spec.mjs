@@ -46,11 +46,8 @@ test("public demo works without authentication or telemetry requests", async ({ 
   expect(errors).toEqual([]);
 });
 
-async function openNodeDetail(row) {
-  if ((await row.getAttribute("data-expanded")) !== "true") {
-    await row.locator(".matrix-row-main").click();
-  }
-  await row.locator(".open-detail-button").click();
+async function openNodeDetail(card) {
+  await card.click();
 }
 
 async function openDashboard(page) {
@@ -90,48 +87,33 @@ async function expectNoHorizontalOverflow(page) {
   expect(geometry.bodyWidth).toBeLessThanOrEqual(geometry.viewport + 1);
 }
 
-// 信号矩阵行：桌面端 7 列对齐，移动端自动堆叠；主行展示三网 24h 波形与资源刻度，点击左侧箭头可内联展开全部探针光带。
+// 极简双列节点卡片：顶部节点名与状态，中部 5 栏主机指标，下方三网 24h 波形与互联摘要，单击直接进入详情页。
 async function expectCompactNodeCards(page) {
-  const firstRow = page.locator(".node-card").first();
-  await expect(firstRow.locator(".node-network-row")).toHaveCount(2);
-  await expect(firstRow.locator(".node-status")).toHaveText(/^\s*在线\s+\d/);
-  await expect(firstRow.locator('[data-metric="latency"] svg')).toHaveCount(3);
-  await expect(firstRow.locator('[data-value="latency"]')).toHaveCount(3);
-  await expect(firstRow.locator('[data-value="loss"]')).toHaveCount(3);
+  const firstCard = page.locator(".node-card").first();
+  await expect(firstCard.locator(".node-network-row")).toHaveCount(2);
+  await expect(firstCard.locator(".node-status")).toHaveAttribute("data-online", "true");
+  await expect(firstCard.locator('[data-metric="latency"] svg')).toHaveCount(3);
+  await expect(firstCard.locator('[data-value="latency"]')).toHaveCount(3);
+  await expect(firstCard.locator('[data-value="loss"]')).toHaveCount(3);
+  // 额外节点互联探针在卡片内直接展示，无需二次展开
+  await expect(firstCard).toContainText("Egress-Las-Vegas");
 
-  const layout = await page.locator(".node-card").evaluateAll((rows) =>
-    rows.map((row) => {
-      const rect = row.getBoundingClientRect();
+  const layout = await page.locator(".node-card").evaluateAll((cards) =>
+    cards.map((card) => {
+      const rect = card.getBoundingClientRect();
       return {
         height: rect.height,
-        titleSize: parseFloat(getComputedStyle(row.querySelector(".node-title")).fontSize),
-        footerText: /前更新|线路中转机/.test(row.textContent),
+        titleSize: parseFloat(getComputedStyle(card.querySelector(".node-title")).fontSize),
+        footerText: /前更新|线路中转机/.test(card.textContent),
       };
     }),
   );
-  const maxHeight = page.viewportSize().width < 768 ? 220 : 120;
-  for (const row of layout) {
-    expect(row.height).toBeLessThan(maxHeight);
-    expect(row.titleSize).toBeGreaterThanOrEqual(13.5);
-    expect(row.footerText).toBe(false);
+  const maxHeight = page.viewportSize().width < 768 ? 310 : 260;
+  for (const card of layout) {
+    expect(card.height).toBeLessThan(maxHeight);
+    expect(card.titleSize).toBeGreaterThanOrEqual(13.5);
+    expect(card.footerText).toBe(false);
   }
-}
-
-async function expectInlineProbeDrawer(page) {
-  const firstRow = page.locator(".node-card").first();
-  await firstRow.locator(".matrix-row-main").click();
-  await expect(firstRow).toHaveAttribute("data-expanded", "true");
-  // 全部探测都可在内联抽屉中展开查看：三网 + 两条节点互联
-  await expect(firstRow.locator(".probe-row")).toHaveCount(5);
-  await expect(firstRow.locator(".probe-row").last().locator(".probe-name")).toHaveText(
-    "Egress-Las-Vegas",
-  );
-  await expect(firstRow.locator('.probe-row [data-metric="latency"] .energy-cell')).toHaveCount(
-    5 * 24,
-  );
-  await expectNoHorizontalOverflow(page);
-  await firstRow.locator(".matrix-row-main").click();
-  await expect(firstRow).toHaveAttribute("data-expanded", "false");
 }
 
 async function expectSmallPhoneAndLandscapeLayout(page) {
@@ -167,7 +149,6 @@ test("fleet page keeps its visual and responsive contract", async ({ page }, tes
   await openDashboard(page);
   await expectNoHorizontalOverflow(page);
   await expectCompactNodeCards(page);
-  await expectInlineProbeDrawer(page);
   await expect(page.locator("#settings-button")).toHaveCount(0);
   await expect(page.locator("#summary-strip")).toHaveCount(0);
   await expect(page.locator("#fleet-view")).not.toContainText(/拖动可调整顺序/);
@@ -316,9 +297,7 @@ test("a node with a single probe still shows its ribbon, loss value and loss ban
   const card = page.locator(".node-card").first();
   await expect(card.locator('[data-metric="latency"]')).toHaveCount(1);
   await expect(card.locator('[data-value="loss"]')).toHaveCount(1);
-  await card.locator(".matrix-row-main").click();
-  await expect(card.locator(".probe-row")).toHaveCount(1);
-  await card.locator(".open-detail-button").click();
+  await card.click();
   await expect(page.locator("#latency-plot svg")).toBeVisible();
   await expect(page.locator("#latency-plot .loss-bands [data-band]")).toHaveCount(1);
 });

@@ -16,9 +16,7 @@ test.afterAll(async () => {
 
 async function openFirstNode(page) {
   await page.goto(`${origin}/dashboard/`, { waitUntil: "networkidle" });
-  const row = page.locator(".node-card").first();
-  await row.locator(".matrix-row-main").click();
-  await row.locator(".open-detail-button").click();
+  await page.locator(".node-card").first().click();
   await expect(page.locator("#detail-facts")).toBeVisible();
 }
 

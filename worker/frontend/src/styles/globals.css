@@ -2,114 +2,122 @@
 @tailwind components;
 @tailwind utilities;
 
+/* 自托管 Inter Variable（Latin + 箭头/符号子集，1:1 对齐 nezha-dash，严格走 font-src 'self'） */
+@font-face {
+  font-family: "Inter Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url("@fontsource-variable/inter/files/inter-latin-wght-normal.woff2")
+    format("woff2-variations");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
 /*
- * 暖石波形矩阵主题（Warm Limestone / Obsidian Ink）：
- * - 浅色采用暖石灰岩底色 + 纸白面板 + 细墨线，彻底消除“发白平板”与白边描边；
- * - 深色采用黑曜墨底色 + 炭蓝面板 + 低对比墨线；
- * - 品牌海港青（--brand）用于标志、波形与在线状态，琥珀/绯红严格保留给资源阈值与丢包异常。
+ * 1:1 复刻 hamster1963/nezha-dash 的极简暖石色彩与卡片体系：
+ * - 浅色：#fafafa 画布 + #ffffff 纯白卡片 + stone-200 细环 + 柔和石影；
+ * - 深色：#171411 暖黑画布 + #0c0a09 曜石卡片 + stone-800 暗环（无亮白描边）；
+ * - 语义色完全沿用 Tailwind green-500 / orange-400 / red-500 / blue-500 / purple-500。
  */
 @layer base {
   :root {
-    --radius: 0.75rem;
-    --background: 48 11% 91%;
-    --foreground: 216 9% 10%;
-    --card: 60 18% 97%;
-    --card-foreground: 216 9% 10%;
-    --popover: 60 18% 97%;
-    --popover-foreground: 216 9% 10%;
-    --primary: 216 9% 10%;
-    --primary-foreground: 60 18% 97%;
-    --secondary: 48 11% 88%;
-    --secondary-foreground: 216 9% 10%;
-    --muted: 48 11% 88%;
-    --muted-foreground: 218 9% 37%;
-    --faint-foreground: 218 7% 50%;
-    --accent: 50 15% 93%;
-    --accent-foreground: 216 9% 10%;
-    --destructive: 0 74% 45%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 216 10% 10% / 0.09;
-    --input: 216 10% 10% / 0.16;
-    --ring: 184 100% 28%;
+    --radius: 1rem;
+    --background: 0 0% 98%;
+    --foreground: 20 14.3% 4.1%;
+    --card: 0 0% 100%;
+    --card-foreground: 20 14.3% 4.1%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 20 14.3% 4.1%;
+    --primary: 24 9.8% 10%;
+    --primary-foreground: 60 9.1% 97.8%;
+    --secondary: 60 4.8% 95.9%;
+    --secondary-foreground: 24 9.8% 10%;
+    --muted: 60 4.8% 95.9%;
+    --muted-foreground: 25 5.3% 44.7%;
+    --faint-foreground: 24 5.4% 58%;
+    --accent: 60 4.8% 95.9%;
+    --accent-foreground: 24 9.8% 10%;
+    --destructive: 0 84.2% 60.2%;
+    --destructive-foreground: 60 9.1% 97.8%;
+    --border: 20 5.9% 90%;
+    --input: 20 5.9% 90%;
+    --ring: 20 14.3% 4.1%;
 
-    /* 矩阵专用分层表面 */
-    --sheet: 60 18% 97%;
-    --sheet-alt: 50 15% 93%;
-    --sheet-expand: 48 13% 94%;
-    --well: 48 11% 88%;
+    /* 分层表面 */
+    --sheet: 0 0% 100%;
+    --sheet-alt: 60 4.8% 95.9%;
+    --sheet-expand: 60 4.8% 95.9%;
+    --well: 60 4.8% 95.9%;
 
-    /* 状态色 */
-    --status-ok: 184 100% 28%;
-    --status-info: 212 72% 46%;
-    --status-warn: 32 90% 37%;
-    --status-bad: 0 74% 45%;
+    /* 状态色（与 nezha-dash green-500 / blue-500 / orange-400 / red-500 一致） */
+    --status-ok: 142.1 70.6% 45.3%;
+    --status-info: 217.2 91.2% 59.8%;
+    --status-warn: 27 96% 61%;
+    --status-bad: 0 84.2% 60.2%;
 
-    /* 光带与资源条 */
-    --bar: 184 100% 28%;
-    --track: 48 11% 87%;
-    --brand: 184 100% 28%;
+    /* 进度条与品牌色 */
+    --bar: 142.1 70.6% 45.3%;
+    --track: 60 4.8% 92%;
+    --brand: 142.1 70.6% 45.3%;
 
-    /* 纸墨面板阴影（无白边描边） */
-    --sheet-shadow: 0 1px 3px rgb(23 25 28 / 0.07), 0 8px 24px -6px rgb(23 25 28 / 0.05);
-
-    /* 图表线路配色（hex，供 charts/theme.ts 的 cssColor 直接读取） */
-    --probe-telecom: #00848e;
-    --probe-unicom: #2b66c2;
-    --probe-mobile: #b34270;
-    --probe-link: #5c6878;
-    --green: #00848e;
-    --red: #c81e1e;
-    --chart-download: #00848e;
-    --chart-upload: #b45309;
+    /* 图表线路配色（nezha-dash --chart-1..5 风格） */
+    --probe-telecom: #16a34a;
+    --probe-unicom: #2563eb;
+    --probe-mobile: #e11d48;
+    --probe-link: #78716c;
+    --green: #22c55e;
+    --red: #ef4444;
+    --chart-download: #16a34a;
+    --chart-upload: #f97316;
   }
 
   .dark,
   [data-theme="dark"] {
-    --background: 220 18% 7%;
-    --foreground: 214 27% 95%;
-    --card: 224 20% 10.5%;
-    --card-foreground: 214 27% 95%;
-    --popover: 224 20% 11.5%;
-    --popover-foreground: 214 27% 95%;
-    --primary: 214 27% 95%;
-    --primary-foreground: 220 18% 7%;
-    --secondary: 222 21% 16%;
-    --secondary-foreground: 214 27% 95%;
-    --muted: 222 21% 16%;
-    --muted-foreground: 216 14% 64%;
-    --faint-foreground: 217 12% 46%;
-    --accent: 223 20% 14%;
-    --accent-foreground: 214 27% 95%;
-    --destructive: 0 91% 71%;
-    --destructive-foreground: 220 18% 7%;
-    --border: 216 25% 70% / 0.1;
-    --input: 216 25% 70% / 0.18;
-    --ring: 184 82% 42%;
+    --background: 30 15% 8%;
+    --foreground: 60 9.1% 97.8%;
+    --card: 20 14.3% 4.1%;
+    --card-foreground: 60 9.1% 97.8%;
+    --popover: 20 14.3% 4.1%;
+    --popover-foreground: 60 9.1% 97.8%;
+    --primary: 60 9.1% 97.8%;
+    --primary-foreground: 24 9.8% 10%;
+    --secondary: 12 6.5% 15.1%;
+    --secondary-foreground: 60 9.1% 97.8%;
+    --muted: 12 6.5% 15.1%;
+    --muted-foreground: 24 5.4% 63.9%;
+    --faint-foreground: 24 5% 48%;
+    --accent: 12 6.5% 15.1%;
+    --accent-foreground: 60 9.1% 97.8%;
+    --destructive: 0 62.8% 30.6%;
+    --destructive-foreground: 60 9.1% 97.8%;
+    --border: 12 6.5% 15.1%;
+    --input: 12 6.5% 15.1%;
+    --ring: 24 5.7% 82.9%;
 
-    --sheet: 224 20% 10.5%;
-    --sheet-alt: 223 20% 13.5%;
-    --sheet-expand: 220 20% 8.5%;
-    --well: 222 21% 16%;
+    --sheet: 20 14.3% 4.1%;
+    --sheet-alt: 12 6.5% 15.1%;
+    --sheet-expand: 12 6.5% 12%;
+    --well: 12 6.5% 15.1%;
 
-    --status-ok: 184 82% 42%;
-    --status-info: 213 92% 68%;
-    --status-warn: 38 92% 50%;
-    --status-bad: 0 91% 71%;
+    --status-ok: 142.1 70.6% 45.3%;
+    --status-info: 217.2 91.2% 59.8%;
+    --status-warn: 27 96% 61%;
+    --status-bad: 0 84.2% 60.2%;
 
-    --bar: 184 82% 42%;
-    --track: 222 21% 16%;
-    --brand: 184 82% 42%;
+    --bar: 142.1 70.6% 45.3%;
+    --track: 12 6.5% 18%;
+    --brand: 142.1 70.6% 45.3%;
 
-    --sheet-shadow: 0 2px 14px rgb(0 0 0 / 0.28);
-
-    --probe-telecom: #14b8c4;
+    --probe-telecom: #22c55e;
     --probe-unicom: #60a5fa;
-    --probe-mobile: #f472b6;
-    --probe-link: #94a3b8;
-    --green: #14b8c4;
-    --red: #f87171;
-    --chart-download: #14b8c4;
-    --chart-upload: #f59e0b;
+    --probe-mobile: #fb7185;
+    --probe-link: #a8a29e;
+    --green: #22c55e;
+    --red: #ef4444;
+    --chart-download: #22c55e;
+    --chart-upload: #fb923c;
   }
 }
 
@@ -117,35 +125,52 @@
   * {
     border-color: hsl(var(--border));
   }
+  html {
+    scroll-behavior: smooth;
+  }
   body {
     background-color: hsl(var(--background));
     color: hsl(var(--foreground));
     font-variant-numeric: tabular-nums;
+    font-synthesis-weight: none;
+    text-rendering: optimizeLegibility;
     -webkit-tap-highlight-color: transparent;
   }
   ::selection {
-    background-color: hsl(var(--brand) / 0.24);
+    background-color: rgb(214 211 209);
   }
-  ::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
-  }
-  ::-webkit-scrollbar-track {
-    background: transparent;
-  }
-  ::-webkit-scrollbar-thumb {
-    background-color: hsl(var(--faint-foreground) / 0.35);
-    border-radius: 999px;
-  }
-  ::-webkit-scrollbar-thumb:hover {
-    background-color: hsl(var(--faint-foreground) / 0.55);
+  .dark ::selection,
+  [data-theme="dark"] ::selection {
+    background-color: rgb(41 37 36);
   }
 }
 
 @layer components {
-  /* 实色纸墨面板：靠色调差与柔和阴影建立层次，无白边描边 */
+  /* 与 nezha-dash Card 完全一致的卡片质感 */
+  .nezha-card {
+    border-radius: var(--radius);
+    background-color: hsl(var(--card));
+    color: hsl(var(--card-foreground));
+    box-shadow:
+      0 0 0 1px rgb(231 229 228),
+      0 4px 6px -1px rgb(231 229 228 / 0.5),
+      0 2px 4px -2px rgb(231 229 228 / 0.5);
+  }
+  .dark .nezha-card,
+  [data-theme="dark"] .nezha-card {
+    box-shadow: 0 0 0 1px rgb(41 37 36);
+  }
   .surface-sheet {
-    background-color: hsl(var(--sheet));
-    box-shadow: var(--sheet-shadow);
+    border-radius: var(--radius);
+    background-color: hsl(var(--card));
+    color: hsl(var(--card-foreground));
+    box-shadow:
+      0 0 0 1px rgb(231 229 228),
+      0 4px 6px -1px rgb(231 229 228 / 0.5),
+      0 2px 4px -2px rgb(231 229 228 / 0.5);
+  }
+  .dark .surface-sheet,
+  [data-theme="dark"] .surface-sheet {
+    box-shadow: 0 0 0 1px rgb(41 37 36);
   }
 }

@@ -154,9 +154,13 @@ export function aggregateMetricEnergy(
     const latencyValues = members
       .filter((row) => row.latency_ms != null)
       .map((row) => Number(row.latency_ms))
-      .filter(Number.isFinite);
+      .filter(Number.isFinite)
+      .sort((left, right) => left - right);
+    const mid = latencyValues.length >> 1;
     const value = latencyValues.length
-      ? latencyValues.reduce((sum, sample) => sum + sample, 0) / latencyValues.length
+      ? latencyValues.length % 2 === 1
+        ? latencyValues[mid]
+        : (latencyValues[mid - 1] + latencyValues[mid]) / 2
       : null;
     buckets.push({ empty: false, start: slotStart, end: slotEnd, value, tone: latencyTone(value) });
   }

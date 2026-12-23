@@ -50,9 +50,7 @@ test("permanent deletion prunes browser preferences only after all deletion stag
   );
   await page.goto(`${origin}/dashboard/`, { waitUntil: "networkidle" });
   await expect(page.locator(".node-card")).toHaveCount(6);
-  const targetRow = page.locator('[data-node="transit-la"]');
-  await targetRow.locator(".matrix-row-main").click();
-  await targetRow.locator(".open-detail-button").click();
+  await page.locator('[data-node="transit-la"]').click();
   await expect(page.locator("#node-detail")).toBeVisible();
   deleted = true;
   await page.evaluate(() =>

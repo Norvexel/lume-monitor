@@ -1,67 +1,42 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed } from "vue";
 import type { HistorySnapshot, NodeSnapshot, Probe } from "../types";
 import {
   aggregateMetricEnergy,
   allProbes,
   displayProbeLabel,
   ribbonCells,
-  serviceDisplayLabel,
   shortProbeLabel,
   windowLoss,
   withoutRegionSuffix,
   type RibbonCell,
 } from "../domain/probes";
-import { nodeRegion } from "../domain/nodes";
-import { formatCapacity, formatLoss, formatRate, formatUptime } from "../domain/format";
+import { nodeCountryCode } from "../domain/nodes";
+import { formatLoss, formatRateMbps } from "../domain/format";
 import { trafficSummary } from "../domain/traffic";
-import AppIcon from "./AppIcon.vue";
+import ServerFlag from "./ServerFlag.vue";
 import WaveformSpark from "./WaveformSpark.vue";
-import ProbeRow from "./ProbeRow.vue";
 import ResourceGauge from "./ResourceGauge.vue";
 
 const props = defineProps<{ node: NodeSnapshot; history: HistorySnapshot | null; now: number }>();
 const emit = defineEmits<{ open: [id: string] }>();
 
-const expanded = ref(false);
-
 const probes = computed(() => allProbes(props.node));
 const traffic = computed(() => trafficSummary(props.node.metrics));
 const online = computed(() => props.node.online && !props.node.data_error);
-const region = computed(() => nodeRegion(props.node));
-const primaryService = computed(() => {
-  const first = props.node.services?.[0];
-  return first ? serviceDisplayLabel(first) : "";
-});
+const countryCode = computed(() => nodeCountryCode(props.node));
 
-interface CarrierSlot {
+interface ProbeSlot {
   key: string;
   shortLabel: string;
-  badge?: string;
-  probe: Probe | null;
+  probe: Probe;
   cells: RibbonCell[];
   latency: number | null;
   lossPercent: number | null;
   hasLoss: boolean;
 }
 
-function buildSlot(
-  key: string,
-  fallbackLabel: string,
-  probe: Probe | null,
-  badge?: string,
-): CarrierSlot {
-  if (!probe) {
-    return {
-      key,
-      shortLabel: fallbackLabel,
-      probe: null,
-      cells: [],
-      latency: null,
-      lossPercent: null,
-      hasLoss: false,
-    };
-  }
+function buildSlot(key: string, shortLabel: string, probe: Probe): ProbeSlot {
   const lossBuckets = aggregateMetricEnergy(props.node.id, probe, "loss", props.history, props.now);
   const latencyBuckets = aggregateMetricEnergy(
     props.node.id,
@@ -81,8 +56,7 @@ function buildSlot(
   const hasLoss = (currentLoss ?? 0) > 0 || (histLoss ?? 0) >= 1;
   return {
     key,
-    shortLabel: fallbackLabel,
-    badge,
+    shortLabel,
     probe,
     cells,
     latency,
@@ -91,8 +65,8 @@ function buildSlot(
   };
 }
 
-// 矩阵三网槽位：优先匹配电信 / 联通 / 移动；无三网参考时（如出口节点或单探针）在首列展示其实际探测
-const carrierSlots = computed<CarrierSlot[]>(() => {
+// 优先提取三网（电信 / 联通 / 移动）作为主波形区；若无三网（如出口节点），展示其实际探测（最多 3 个）
+const probeLayout = computed<{ primary: ProbeSlot[]; secondary: ProbeSlot[] }>(() => {
   const list = probes.value;
   const findBy = (name: string, keyword: string) =>
     list.find((p) => p.name === name || displayProbeLabel(p).includes(keyword)) ?? null;
@@ -102,367 +76,202 @@ const carrierSlots = computed<CarrierSlot[]>(() => {
   const cm = findBy("carrier-cm", "移动");
 
   if (ct || cu || cm) {
-    return [buildSlot("ct", "电信", ct), buildSlot("cu", "联通", cu), buildSlot("cm", "移动", cm)];
+    const picked = new Set<string>();
+    const primary: ProbeSlot[] = [];
+    for (const [key, label, probe] of [
+      ["ct", "电信", ct],
+      ["cu", "联通", cu],
+      ["cm", "移动", cm],
+    ] as const) {
+      if (probe) {
+        picked.add(probe.name);
+        primary.push(buildSlot(key, label, probe));
+      }
+    }
+    const secondary = list
+      .filter((p) => !picked.has(p.name))
+      .map((p) => buildSlot(p.name, shortProbeLabel(p), p));
+    return { primary, secondary };
   }
-  const primary = list[0] ?? null;
-  const badge = primary
-    ? primary.category === "external"
-      ? "公网"
-      : shortProbeLabel(primary)
-    : undefined;
-  return [
-    buildSlot("p0", primary ? shortProbeLabel(primary) : "线路", primary, badge),
-    buildSlot("p1", "—", list[1] ?? null),
-    buildSlot("p2", "—", list[2] ?? null),
-  ];
+
+  const primary = list
+    .slice(0, 3)
+    .map((p) => buildSlot(p.name, p.category === "external" ? "公网" : shortProbeLabel(p), p));
+  const secondary = list.slice(3).map((p) => buildSlot(p.name, shortProbeLabel(p), p));
+  return { primary, secondary };
 });
 
-const hasActiveLoss = computed(() =>
-  probes.value.some((p) => Number(p.packet_loss_percent ?? 0) > 0),
-);
-const hasResourceWarn = computed(
-  () =>
-    (props.node.metrics.memory_used_percent ?? 0) >= 75 ||
-    (props.node.metrics.disk_used_percent ?? 0) >= 75 ||
-    (props.node.metrics.cpu_percent ?? 0) >= 85,
-);
-
-const statusDotClass = computed(() => {
-  if (!online.value) return "bg-muted-foreground/45";
-  if (hasActiveLoss.value) return "bg-status-bad";
-  if (hasResourceWarn.value) return "bg-status-warn";
-  return "bg-brand";
+const primaryGridClass = computed(() => {
+  const len = probeLayout.value.primary.length;
+  if (len <= 1) return "grid-cols-1";
+  if (len === 2) return "grid-cols-2";
+  return "grid-cols-3";
 });
 
-const hardwareSummary = computed(() => {
-  const { metrics } = props.node;
-  const parts: string[] = [];
-  if (Number.isInteger(metrics.cpu_count) && Number(metrics.cpu_count) > 0) {
-    parts.push(`${metrics.cpu_count} vCPU`);
-  }
-  const mem = formatCapacity(metrics.memory_total_bytes);
-  if (mem !== "—") parts.push(mem);
-  const disk = formatCapacity(metrics.disk_total_bytes);
-  if (disk !== "—") parts.push(disk);
-  return parts.length ? parts.join(" · ") : "—";
-});
-
-function toggleExpand() {
-  expanded.value = !expanded.value;
+function openDetail() {
+  emit("open", props.node.id);
 }
 </script>
 
 <template>
   <article
-    class="node-card matrix-row group border-b last:border-b-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+    class="node-card nezha-card group flex cursor-pointer flex-col gap-2.5 p-3 transition-all hover:shadow-sm hover:ring-1 hover:ring-stone-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:hover:ring-stone-700 md:px-5"
     :data-node="node.id"
-    :data-expanded="expanded"
     role="button"
     tabindex="0"
-    :aria-expanded="expanded"
-    :aria-label="expanded ? `收起 ${node.label} 探针详情` : `展开 ${node.label} 探针详情`"
-    @click="toggleExpand"
-    @keydown.enter.prevent="toggleExpand"
-    @keydown.space.prevent="toggleExpand"
+    :aria-label="`查看 ${node.label} 节点详情`"
+    @click="openDetail"
+    @keydown.enter.prevent="openDetail"
+    @keydown.space.prevent="openDetail"
   >
-    <!-- 矩阵主行（桌面 7 列对齐，移动端 < 768px 自动转为 3 列堆叠台账） -->
-    <div
-      class="matrix-row-main transition-colors group-hover:bg-sheet-alt"
-      :class="expanded ? 'bg-sheet-alt' : ''"
-    >
-      <!-- 第 1 列：展开指示箭头 + 节点名称 + 地区/服务 -->
-      <div class="matrix-node-cell flex min-w-0 items-center gap-2">
-        <span
-          class="expand-toggle inline-flex size-6 shrink-0 items-center justify-center rounded-md text-faint transition-colors group-hover:text-foreground"
-          aria-hidden="true"
-        >
-          <AppIcon
-            name="chevron"
-            class="h-3.5 w-3.5 transition-transform duration-150 ease-out"
-            :class="expanded ? 'rotate-90 text-brand' : ''"
-          />
-        </span>
+    <!-- 顶栏：1:1 复刻 nezha-dash 绿/红状态点 + 国旗小图标 + 粗体名称 -->
+    <div class="flex min-w-0 items-center gap-2">
+      <span
+        class="h-2 w-2 shrink-0 self-center rounded-full"
+        :class="online ? 'bg-green-500' : 'bg-red-500'"
+        aria-hidden="true"
+      ></span>
+      <ServerFlag v-if="countryCode" :code="countryCode" />
+      <p class="node-title truncate text-sm font-bold tracking-tight text-foreground">
+        {{ withoutRegionSuffix(node.label) }}
+      </p>
+      <span class="node-status sr-only" :data-online="online">
+        {{ online ? "在线" : "下线" }}
+      </span>
+    </div>
 
-        <div class="min-w-0 flex-1">
-          <div class="node-title truncate text-[14px] font-semibold leading-snug text-foreground">
-            {{ withoutRegionSuffix(node.label) }}
-          </div>
-          <div class="mt-0.5 truncate text-[12px] leading-tight text-faint">
-            <template v-if="region && primaryService">{{ region }} · {{ primaryService }}</template>
-            <template v-else-if="region">{{ region }}</template>
-            <template v-else-if="primaryService">{{ primaryService }}</template>
-            <template v-else>{{ node.system?.hostname || node.id }}</template>
+    <!-- 数据异常兜底 -->
+    <div
+      v-if="node.data_error"
+      class="rounded-[8px] bg-secondary px-3 py-3 text-center text-xs text-muted-foreground"
+    >
+      暂无有效数据 · Agent 完成首次上报后自动显示
+    </div>
+
+    <template v-else>
+      <!-- 1:1 复刻 nezha-dash ServerCard 5 列主机指标（CPU / 内存 / 存储 / 上传 / 下载，速度固定 M/s） -->
+      <section class="grid grid-cols-6 items-start gap-x-3 gap-y-2 sm:grid-cols-5 sm:gap-3">
+        <ResourceGauge
+          class="col-span-2 sm:col-span-1"
+          short-label="CPU"
+          label="处理器"
+          :value="node.metrics.cpu_percent"
+        />
+        <ResourceGauge
+          class="col-span-2 sm:col-span-1"
+          short-label="内存"
+          label="内存"
+          :value="node.metrics.memory_used_percent"
+        />
+        <ResourceGauge
+          class="col-span-2 sm:col-span-1"
+          short-label="存储"
+          label="磁盘"
+          :value="node.metrics.disk_used_percent"
+        />
+        <div class="node-network-row col-span-3 flex min-w-0 flex-col gap-0.5 sm:col-span-1">
+          <p class="text-xs leading-tight text-muted-foreground">上传</p>
+          <div class="truncate text-xs font-semibold leading-tight tabular-nums text-foreground">
+            {{ formatRateMbps(node.metrics.network_tx_rate_bps) }}
           </div>
         </div>
-      </div>
+        <div class="col-span-3 flex min-w-0 flex-col gap-0.5 sm:col-span-1">
+          <p class="text-xs leading-tight text-muted-foreground">下载</p>
+          <div class="truncate text-xs font-semibold leading-tight tabular-nums text-foreground">
+            {{ formatRateMbps(node.metrics.network_rx_rate_bps) }}
+          </div>
+        </div>
+      </section>
 
-      <!-- 第 2 列：在线状态与运行时长 -->
-      <div
-        class="matrix-status-cell flex items-center gap-1.5 whitespace-nowrap text-[12.5px] text-muted-foreground"
-      >
+      <!-- 1:1 复刻 nezha-dash showNetTransfer 双胶囊总流量徽章 -->
+      <section class="node-network-row flex items-center justify-between gap-1.5 tabular-nums">
+        <span class="sr-only">{{ traffic.label }}</span>
         <span
-          class="size-[7px] shrink-0 rounded-full"
-          :class="statusDotClass"
-          aria-hidden="true"
-        ></span>
-        <span class="node-status tabular-nums" :data-online="online">
-          {{ online ? `在线 ${formatUptime(node.metrics.uptime_seconds)}` : "下线" }}
-        </span>
-      </div>
-
-      <!-- 数据异常兜底 -->
-      <div
-        v-if="node.data_error"
-        class="col-span-full py-2 text-[13px] text-muted-foreground md:col-span-5"
-      >
-        暂无有效数据 · Agent 完成首次上报后自动显示
-      </div>
-
-      <template v-else>
-        <!-- 第 3–5 列：三网 24h 波形（电信 / 联通 / 移动，或出口公网探针） -->
-        <div
-          v-for="slot in carrierSlots"
-          :key="slot.key"
-          class="matrix-carrier-cell flex min-w-0 flex-col gap-1"
+          class="flex-1 truncate rounded-[8px] bg-secondary px-2 py-0.5 text-center text-[11px] font-medium text-secondary-foreground shadow-sm shadow-neutral-200/30 dark:shadow-none"
         >
-          <template v-if="slot.probe">
+          上传: ↑ {{ traffic.tx }}
+        </span>
+        <span
+          class="flex-1 truncate rounded-[8px] border border-border px-2 py-0.5 text-center text-[11px] font-medium text-foreground shadow-sm shadow-neutral-200/30 dark:shadow-none"
+        >
+          下载: ↓ {{ traffic.rx }}
+        </span>
+      </section>
+
+      <!-- Lume 三网 / 线路质量 24h 波形区 -->
+      <div class="flex-1 border-t border-border/70 pt-2.5">
+        <template v-if="probeLayout.primary.length">
+          <div class="grid gap-3" :class="primaryGridClass">
             <div
-              class="flex items-baseline justify-between gap-1 text-[12.5px] leading-none md:text-[13px]"
+              v-for="slot in probeLayout.primary"
+              :key="slot.key"
+              class="flex min-w-0 flex-col gap-1"
             >
-              <span class="whitespace-nowrap font-semibold tabular-nums" data-value="latency">
-                <span class="mr-0.5 text-[11px] font-normal text-faint md:hidden">
-                  {{ slot.badge || slot.shortLabel }}
+              <div class="flex items-baseline justify-between gap-1 leading-none">
+                <span class="truncate text-[11px] text-muted-foreground">
+                  {{ slot.shortLabel }}
                 </span>
-                {{ slot.latency ?? "—"
-                }}<small class="ml-0.5 text-[10.5px] font-normal text-faint">ms</small>
-              </span>
-              <span
-                v-if="slot.hasLoss && slot.lossPercent != null"
-                class="whitespace-nowrap rounded bg-status-bad/15 px-1 py-[1px] text-[10.5px] font-semibold tabular-nums text-status-bad"
-                data-value="loss"
-              >
-                {{ formatLoss(slot.lossPercent) }}
-              </span>
-              <span
-                v-else-if="slot.badge"
-                class="hidden text-[11px] text-faint md:inline"
-                data-value="loss"
-              >
-                {{ slot.badge }}
-              </span>
-              <span v-else class="sr-only" data-value="loss">
-                {{ slot.lossPercent == null ? "—" : formatLoss(slot.lossPercent) }}
-              </span>
+                <div class="flex shrink-0 items-baseline gap-1">
+                  <span
+                    class="whitespace-nowrap text-xs font-semibold tabular-nums text-foreground"
+                    data-value="latency"
+                  >
+                    {{ slot.latency ?? "—"
+                    }}<small class="ml-0.5 text-[10px] font-normal text-muted-foreground">ms</small>
+                  </span>
+                  <span
+                    v-if="slot.hasLoss && slot.lossPercent != null"
+                    class="whitespace-nowrap rounded bg-red-500/15 px-1 py-[1px] text-[10px] font-semibold tabular-nums text-red-600 dark:text-red-400"
+                    data-value="loss"
+                  >
+                    {{ formatLoss(slot.lossPercent) }}
+                  </span>
+                  <span v-else class="sr-only" data-value="loss">
+                    {{ slot.lossPercent == null ? "—" : formatLoss(slot.lossPercent) }}
+                  </span>
+                </div>
+              </div>
+              <div data-metric="latency">
+                <WaveformSpark
+                  :cells="slot.cells"
+                  :label="displayProbeLabel(slot.probe)"
+                  :alert="slot.hasLoss"
+                />
+              </div>
             </div>
-            <div data-metric="latency">
-              <WaveformSpark
-                :cells="slot.cells"
-                :label="displayProbeLabel(slot.probe)"
-                :alert="slot.hasLoss"
-              />
-            </div>
-          </template>
-          <span v-else class="text-[12px] text-faint">—</span>
-        </div>
-
-        <!-- 第 6 列：CPU / 内存 / 磁盘 紧凑刻度 -->
-        <div class="matrix-res-cell grid grid-cols-3 gap-2">
-          <ResourceGauge
-            short-label="CPU"
-            label="处理器"
-            :value="node.metrics.cpu_percent"
-            compact
-          />
-          <ResourceGauge
-            short-label="内存"
-            label="内存"
-            :value="node.metrics.memory_used_percent"
-            compact
-          />
-          <ResourceGauge
-            short-label="磁盘"
-            label="磁盘"
-            :value="node.metrics.disk_used_percent"
-            :warning="75"
-            compact
-          />
-        </div>
-
-        <!-- 第 7 列：实时速率与周期流量（保留两行 .node-network-row 语义，无 title 属性） -->
-        <div
-          class="matrix-traffic-cell flex flex-col items-end justify-center gap-0.5 text-right text-[12px] leading-tight tabular-nums"
-        >
-          <div class="node-network-row sr-only">
-            <span>实时速率</span>
-            <span>↑ {{ formatRate(node.metrics.network_tx_rate_bps) }}</span>
-            <span>↓ {{ formatRate(node.metrics.network_rx_rate_bps) }}</span>
           </div>
-          <div class="node-network-row flex flex-col items-end gap-0.5">
-            <span class="sr-only">{{ traffic.label }}</span>
-            <span class="text-muted-foreground">
-              <span class="text-faint">↑</span>{{ " "
-              }}<strong class="font-semibold text-foreground">{{ traffic.tx }}</strong>
-            </span>
-            <span class="text-muted-foreground">
-              <span class="text-faint">↓</span>{{ " "
-              }}<strong class="font-semibold text-foreground">{{ traffic.rx }}</strong>
-            </span>
-          </div>
-        </div>
-      </template>
-    </div>
 
-    <!-- 内联 24h 探针与硬件详情抽屉（点击任意行展开，内含进入完整历史图表的独立入口） -->
-    <div
-      v-if="expanded"
-      class="matrix-expand border-t bg-sheet-expand px-4 py-4 md:pl-11 md:pr-6"
-      @click.stop
-    >
-      <template v-if="node.data_error">
-        <div class="col-span-full flex flex-wrap items-center justify-between gap-3">
-          <p class="text-[13px] text-muted-foreground">
-            暂无有效数据，Agent 完成首次上报后自动显示。
-          </p>
-          <button
-            type="button"
-            class="open-detail-button inline-flex items-center gap-1 rounded-[7px] bg-brand/15 px-3 py-1.5 text-[12.5px] font-semibold text-brand transition-colors hover:bg-brand/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            @click="emit('open', node.id)"
-          >
-            查看节点详情 <span aria-hidden="true">→</span>
-          </button>
-        </div>
-      </template>
-
-      <template v-else>
-        <div class="min-w-0">
-          <div class="mb-2.5 flex items-center justify-between gap-2">
-            <span class="text-[12px] font-semibold text-muted-foreground">
-              完整 24 小时探针与节点互联
-            </span>
-          </div>
+          <!-- 节点互联 / 额外探针紧凑行 -->
           <div
-            v-if="probes.length"
-            class="grid grid-cols-[fit-content(6.5rem)_minmax(0,1fr)_auto_auto] gap-x-3 gap-y-2"
+            v-if="probeLayout.secondary.length"
+            class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] leading-tight"
           >
-            <ProbeRow
-              v-for="probe in probes"
-              :key="probe.name"
-              :node="node"
-              :probe="probe"
-              :history="history"
-              :now="now"
-            />
-          </div>
-          <p v-else class="text-[13px] text-muted-foreground">此节点仅监测服务与基础资源</p>
-        </div>
-
-        <div class="flex flex-col justify-between gap-4">
-          <dl class="grid grid-cols-2 gap-x-4 gap-y-2.5 text-[12.5px]">
-            <div>
-              <dt class="text-[11.5px] text-faint">硬件配置</dt>
-              <dd class="mt-0.5 font-semibold tabular-nums text-foreground">
-                {{ hardwareSummary }}
-              </dd>
-            </div>
-            <div>
-              <dt class="text-[11.5px] text-faint">操作系统</dt>
-              <dd class="mt-0.5 truncate font-semibold text-foreground">
-                {{ node.system?.os || "—" }}
-              </dd>
-            </div>
-            <div>
-              <dt class="text-[11.5px] text-faint">实时速率</dt>
-              <dd class="mt-0.5 font-semibold tabular-nums text-foreground">
-                ↑ {{ formatRate(node.metrics.network_tx_rate_bps) }} / ↓
-                {{ formatRate(node.metrics.network_rx_rate_bps) }}
-              </dd>
-            </div>
-            <div>
-              <dt class="text-[11.5px] text-faint">{{ traffic.label }}</dt>
-              <dd class="mt-0.5 font-semibold tabular-nums text-foreground">
-                ↑ {{ traffic.tx }} / ↓ {{ traffic.rx }}
-              </dd>
-            </div>
-          </dl>
-
-          <div class="flex justify-end">
-            <button
-              type="button"
-              class="open-detail-button inline-flex items-center gap-1 rounded-[7px] bg-brand/15 px-3 py-1.5 text-[12.5px] font-semibold text-brand transition-colors hover:bg-brand/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              @click="emit('open', node.id)"
+            <span
+              v-for="extra in probeLayout.secondary"
+              :key="extra.key"
+              class="inline-flex items-center gap-1.5 text-muted-foreground"
             >
-              查看完整历史图表 <span aria-hidden="true">→</span>
-            </button>
+              <span
+                class="h-1.5 w-1.5 rounded-full"
+                :class="extra.hasLoss ? 'bg-red-500' : 'bg-green-500'"
+                aria-hidden="true"
+              ></span>
+              <span class="max-w-[130px] truncate">{{ extra.shortLabel }}</span>
+              <span class="font-semibold tabular-nums text-foreground">
+                {{ extra.latency != null ? `${extra.latency}ms` : "—" }}
+              </span>
+              <span
+                v-if="extra.hasLoss && extra.lossPercent != null"
+                class="rounded bg-red-500/15 px-1 text-[10px] font-semibold tabular-nums text-red-600 dark:text-red-400"
+              >
+                {{ formatLoss(extra.lossPercent) }}
+              </span>
+            </span>
           </div>
-        </div>
-      </template>
-    </div>
+        </template>
+
+        <p v-else class="text-[11px] text-muted-foreground">此节点仅监测基础资源与服务</p>
+      </div>
+    </template>
   </article>
 </template>
-
-<style scoped>
-.matrix-row-main {
-  display: grid;
-  grid-template-columns:
-    minmax(175px, 1.3fr)
-    124px
-    minmax(108px, 0.92fr)
-    minmax(108px, 0.92fr)
-    minmax(108px, 0.92fr)
-    minmax(162px, 1.12fr)
-    108px;
-  align-items: center;
-  gap: 12px;
-  min-height: 62px;
-  padding: 10px 18px 10px 12px;
-  cursor: pointer;
-}
-
-.matrix-expand {
-  display: grid;
-  grid-template-columns: minmax(0, 1.45fr) minmax(240px, 0.9fr);
-  gap: 24px;
-}
-
-@media (max-width: 1080px) {
-  .matrix-row-main {
-    grid-template-columns:
-      minmax(150px, 1.25fr)
-      116px
-      minmax(92px, 0.9fr)
-      minmax(92px, 0.9fr)
-      minmax(92px, 0.9fr)
-      minmax(138px, 1fr);
-  }
-  .matrix-traffic-cell {
-    display: none;
-  }
-}
-
-@media (max-width: 767px) {
-  .matrix-row-main {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 10px 8px;
-    padding: 13px 14px 13px 10px;
-  }
-  .matrix-node-cell {
-    grid-column: 1 / 3;
-  }
-  .matrix-status-cell {
-    grid-column: 3 / 4;
-    justify-content: flex-end;
-  }
-  .matrix-res-cell {
-    grid-column: 1 / -1;
-    padding-top: 8px;
-    border-top: 1px solid hsl(var(--border));
-  }
-  .matrix-traffic-cell {
-    display: none;
-  }
-  .matrix-expand {
-    grid-template-columns: 1fr;
-    gap: 14px;
-  }
-}
-</style>

@@ -13,11 +13,8 @@ const open = async (page) => {
   await page.goto(`${origin}/dashboard/`, { waitUntil: "networkidle" });
   await expect(page.locator(".node-card")).toHaveCount(6);
 };
-const openDetail = async (row) => {
-  if ((await row.getAttribute("data-expanded")) !== "true") {
-    await row.locator(".matrix-row-main").click();
-  }
-  await row.locator(".open-detail-button").click();
+const openDetail = async (card) => {
+  await card.click();
 };
 
 test("late history cannot replace the selected node, and browser back restores navigation", async ({

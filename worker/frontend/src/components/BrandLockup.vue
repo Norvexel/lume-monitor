@@ -6,9 +6,12 @@ defineProps<{ brand: string; tagline?: string }>();
 
 <template>
   <div class="brand-lockup">
-    <img class="lume-mark" :src="markUrl" width="22" height="22" alt="" aria-hidden="true" />
+    <img class="lume-mark" :src="markUrl" width="24" height="24" alt="" aria-hidden="true" />
     <strong data-dashboard-brand class="brand-name">{{ brand }}</strong>
-    <small v-if="tagline" class="brand-tagline">{{ tagline }}</small>
+    <template v-if="tagline">
+      <span class="brand-divider hidden md:block" aria-hidden="true"></span>
+      <span class="brand-tagline hidden md:block">{{ tagline }}</span>
+    </template>
   </div>
 </template>
 
@@ -16,22 +19,30 @@ defineProps<{ brand: string; tagline?: string }>();
 .brand-lockup {
   display: flex;
   align-items: center;
-  gap: 10px;
   min-width: 0;
 }
 .lume-mark {
   display: block;
   flex: 0 0 auto;
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
+  margin-right: 6px;
 }
 .brand-name {
-  font-size: 17px;
-  font-weight: 600;
+  font-size: 16px;
+  font-weight: 500;
   line-height: 1;
 }
+.brand-divider {
+  width: 1px;
+  height: 16px;
+  margin: 0 8px;
+  background-color: hsl(var(--border));
+}
 .brand-tagline {
-  color: hsl(var(--muted-foreground));
-  font-size: 12px;
+  font-size: 14px;
+  font-weight: 500;
+  opacity: 0.4;
+  line-height: 1;
 }
 </style>

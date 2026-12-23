@@ -1,5 +1,3 @@
-const defaultTheme = require("tailwindcss/defaultTheme");
-
 /** @type {import('tailwindcss').Config} */
 module.exports = {
   darkMode: ["class", '[data-theme="dark"]'],
@@ -12,14 +10,18 @@ module.exports = {
   },
   theme: {
     extend: {
-      // 中文与拉丁统一使用清晰无衬线系统栈，配合 tabular-nums 保证监控数值列严格对齐
+      // 1:1 对齐 nezha-dash 字体栈：Inter Variable 负责英文/数字/符号，中文自然回退到系统标准正文字体（Mac 苹方 / Windows 标准微软雅黑，避开压缩窄版 Microsoft YaHei UI）
       fontFamily: {
         sans: [
-          '"PingFang SC"',
-          '"Hiragino Sans GB"',
-          '"Microsoft YaHei UI"',
-          '"Segoe UI"',
-          ...defaultTheme.fontFamily.sans,
+          '"Inter Variable"',
+          "Inter",
+          "ui-sans-serif",
+          "system-ui",
+          "sans-serif",
+          '"Apple Color Emoji"',
+          '"Segoe UI Emoji"',
+          '"Segoe UI Symbol"',
+          '"Noto Color Emoji"',
         ],
       },
       colors: {

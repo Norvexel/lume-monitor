@@ -3,8 +3,11 @@ export function clamp(value: unknown, minimum: number, maximum: number) {
 }
 
 export function formatLoss(value: unknown) {
-  // 先按一位小数取整，取整后是整数就不带小数：0.04 显示 0% 而不是 0.0%
-  const rounded = Math.round(clamp(value, 0, 100) * 10) / 10;
+  const clamped = clamp(value, 0, 100);
+  // 非零极小丢包保留 "<0.1%"，避免四舍五入后与真正的 0% 混淆
+  if (clamped > 0 && clamped < 0.1) return "<0.1%";
+  // 其余按一位小数取整，取整后是整数就不带小数
+  const rounded = Math.round(clamped * 10) / 10;
   return `${Number.isInteger(rounded) ? rounded.toFixed(0) : rounded.toFixed(1)}%`;
 }
 
@@ -36,6 +39,12 @@ export function formatCapacity(value: unknown) {
 export function formatRate(value: unknown) {
   if (value === null || value === undefined || !Number.isFinite(Number(value))) return "—";
   return `${formatBytes(value)}/s`;
+}
+
+export function formatRateMbps(value: unknown) {
+  if (value === null || value === undefined || !Number.isFinite(Number(value))) return "—";
+  const mb = Math.max(0, Number(value)) / (1024 * 1024);
+  return `${mb.toFixed(2)}M/s`;
 }
 
 export function formatTime(timestamp: unknown, includeDate = false) {

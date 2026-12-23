@@ -18,6 +18,7 @@ export default defineConfig({
   ],
   use: {
     browserName: "chromium",
+    ...(process.env.PLAYWRIGHT_CHANNEL ? { channel: process.env.PLAYWRIGHT_CHANNEL } : {}),
     locale: "zh-CN",
     timezoneId: "Asia/Shanghai",
     colorScheme: "dark",

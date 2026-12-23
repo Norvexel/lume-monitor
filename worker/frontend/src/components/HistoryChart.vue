@@ -1,7 +1,15 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
 import type { ChartPoint, ChartSeries, Theme } from "../types";
-import { finite } from "../charts/series";
+import {
+  despike,
+  despikeWindow,
+  finite,
+  formatLogRateTick,
+  medianValue,
+  RATE_LOG_FLOOR,
+  rateLogAxis,
+} from "../charts/series";
 import { formatAxisTime, formatLoss, formatRate, formatTime } from "../domain/format";
 
 // 延迟（ms）、丢包率（%）和速率（B/s）共用同一种折线图
@@ -15,6 +23,8 @@ const props = defineProps<{
   theme: Theme;
   /** 画在横轴下方、与曲线共用时间轴的丢包时段（每条线路一行） */
   bands?: ChartSeries[];
+  /** 仅延迟曲线生效：启用 Hampel 削峰滤波，抹平孤立毛刺 */
+  despike?: boolean;
 }>();
 
 const usable = computed(() =>
@@ -73,8 +83,8 @@ const xRange = computed(() => {
   return { minX, maxX };
 });
 
-// 每个绘制点至少占 MIN_POINT_SPACING 像素：分钟级数据按时间槽合并取平均，
-// 避免把逐分钟的抖动画成锯齿。悬停提示读取的也是合并后的点，与曲线一致。
+// 每个绘制点至少占 MIN_POINT_SPACING 像素：延迟按时间槽取中位数并记录 [lo, hi] 波动带，
+// 速率与丢包按时间槽取平均。悬停提示读取的也是合并后的点，与曲线一致。
 const MIN_POINT_SPACING = 4;
 function mergePoints(points: ChartPoint[]): ChartPoint[] {
   const { minX, maxX } = xRange.value;
@@ -86,10 +96,27 @@ function mergePoints(points: ChartPoint[]): ChartPoint[] {
     sumX = 0,
     sumY = 0,
     count = 0,
+    minLo = Infinity,
+    maxHi = -Infinity,
+    ys: number[] = [],
     missing = false;
   const flush = () => {
-    if (count) merged.push({ x: sumX / count, y: sumY / count });
-    else if (missing) merged.push({ x: minX + (slot + 0.5) * slotSeconds, y: null });
+    if (count) {
+      if (props.kind === "latency") {
+        const y = medianValue(ys);
+        merged.push({
+          x: sumX / count,
+          y,
+          ...(Number.isFinite(minLo) && Number.isFinite(maxHi) && maxHi > minLo
+            ? { lo: minLo, hi: maxHi }
+            : {}),
+        });
+      } else {
+        merged.push({ x: sumX / count, y: sumY / count });
+      }
+    } else if (missing) {
+      merged.push({ x: minX + (slot + 0.5) * slotSeconds, y: null });
+    }
   };
   for (const p of points) {
     if (!finite(p.x)) continue;
@@ -98,12 +125,22 @@ function mergePoints(points: ChartPoint[]): ChartPoint[] {
       flush();
       slot = index;
       sumX = sumY = count = 0;
+      minLo = Infinity;
+      maxHi = -Infinity;
+      ys = [];
       missing = false;
     }
     if (finite(p.y)) {
       sumX += p.x;
       sumY += p.y;
       count += 1;
+      if (props.kind === "latency") {
+        ys.push(p.y);
+        const pointLo = finite(p.lo) ? p.lo : p.y;
+        const pointHi = finite(p.hi) ? p.hi : p.y;
+        minLo = Math.min(minLo, pointLo);
+        maxHi = Math.max(maxHi, pointHi);
+      }
     } else missing = true;
   }
   flush();
@@ -118,12 +155,41 @@ function gapSeconds(points: ChartPoint[]): number {
   return (steps[Math.floor(steps.length / 2)] ?? Infinity) * 1.5;
 }
 
+function applyDespike(points: ChartPoint[]): ChartPoint[] {
+  const win = despikeWindow(points);
+  const smoothY = despike(
+    points.map((p) => p.y),
+    win,
+  );
+  const smoothLo = despike(
+    points.map((p) => (finite(p.lo) ? p.lo : p.y)),
+    win,
+  );
+  const smoothHi = despike(
+    points.map((p) => (finite(p.hi) ? p.hi : p.y)),
+    win,
+  );
+  return points.map((p, index) => {
+    const y = smoothY[index];
+    if (!finite(y)) return p;
+    const hasBand = finite(p.lo) && finite(p.hi) && p.hi > p.lo;
+    if (!hasBand) return { ...p, y };
+    const lo = finite(smoothLo[index]) ? Math.min(smoothLo[index], y) : y;
+    const hi = finite(smoothHi[index]) ? Math.max(smoothHi[index], y) : y;
+    return { ...p, y, ...(hi > lo ? { lo, hi } : { lo: null, hi: null }) };
+  });
+}
+
 const displayed = computed(() =>
   usable.value.map((s) => {
-    const points = mergePoints(s.points);
+    const merged = mergePoints(s.points);
+    const points = props.kind === "latency" && props.despike ? applyDespike(merged) : merged;
     return { ...s, points, gap: gapSeconds(points) };
   }),
 );
+
+// 单选一条延迟线路时显示 SmokePing 风格的 [lo, hi] 波动阴影带；多线叠加会混成雾状
+const showJitterBand = computed(() => props.kind === "latency" && displayed.value.length === 1);
 
 // 数据本身的纵向范围（含留白），最终坐标轴再按整数刻度向外取整
 const dataBounds = computed(() => {
@@ -133,9 +199,24 @@ const dataBounds = computed(() => {
   for (const s of displayed.value)
     for (const p of s.points)
       if (finite(p.y)) {
-        minY = Math.min(minY, p.y);
-        maxY = Math.max(maxY, p.y);
+        if (props.kind === "rate") {
+          if (p.y > 0) minY = Math.min(minY, p.y);
+          maxY = Math.max(maxY, p.y);
+        } else {
+          const lo = showJitterBand.value && finite(p.lo) ? p.lo : p.y;
+          const hi = showJitterBand.value && finite(p.hi) ? p.hi : p.y;
+          minY = Math.min(minY, p.y, lo);
+          maxY = Math.max(maxY, p.y, hi);
+        }
       }
+  if (props.kind === "rate") {
+    return {
+      minX,
+      maxX,
+      minY: Number.isFinite(minY) ? minY : RATE_LOG_FLOOR,
+      maxY: Number.isFinite(maxY) ? maxY : RATE_LOG_FLOOR * 10,
+    };
+  }
   if (!isFinite(maxY)) return { minX, maxX, minY: 0, maxY: 10 };
   // 丢包率从 0 起画，至少显示到 5%，最多 100%
   if (props.kind === "loss")
@@ -156,25 +237,18 @@ const dataBounds = computed(() => {
   };
 });
 
-// 纵轴刻度带单位（ms / % / B/s…），数字与单位之间不留空格以节省窄屏宽度；
-// 速率按最大值换算为 B/s、KB/s、MB/s… 中的一个，整轴单位一致
-const RATE_UNITS = ["B/s", "KB/s", "MB/s", "GB/s", "TB/s"];
-const rateUnitIndex = computed(() => {
-  if (props.kind !== "rate") return 0;
-  let index = 0;
-  while (dataBounds.value.maxY / 1024 ** index >= 1024 && index < RATE_UNITS.length - 1) index += 1;
-  return index;
-});
-const axisUnit = computed(() =>
-  props.kind === "latency" ? "ms" : props.kind === "loss" ? "%" : RATE_UNITS[rateUnitIndex.value],
+// 纵轴刻度带单位（ms / % / KB/s…）；速率使用 1KB/s 起步的对数坐标轴
+const logRate = computed(() =>
+  props.kind === "rate" ? rateLogAxis(dataBounds.value.minY, dataBounds.value.maxY) : null,
 );
+const axisUnit = computed(() => (props.kind === "latency" ? "ms" : "%"));
 
 // 刻度只取整数：间距取 1、2、2.5、5×10ⁿ 中最接近四等分的值（至少 1 个单位），
 // 上下边界向外取整到刻度上；带小数的精确数值见悬停 / 点按提示
 const tickValues = computed(() => {
-  const divisor = 1024 ** rateUnitIndex.value;
-  const minY = dataBounds.value.minY / divisor;
-  const maxY = dataBounds.value.maxY / divisor;
+  if (logRate.value) return logRate.value.ticks;
+  const minY = dataBounds.value.minY;
+  const maxY = dataBounds.value.maxY;
   const rough = Math.max(1, (maxY - minY) / 4);
   const magnitude = 10 ** Math.floor(Math.log10(rough));
   // 2.5 只在 ≥ 10 的量级使用（25、250…），保证刻度仍是整数
@@ -183,7 +257,7 @@ const tickValues = computed(() => {
   const first = Math.floor(minY / step) * step;
   const last = Math.max(first + step, Math.ceil(maxY / step) * step);
   const ticks: number[] = [];
-  for (let tick = first; tick <= last; tick += step) ticks.push(tick * divisor);
+  for (let tick = first; tick <= last; tick += step) ticks.push(tick);
   return ticks;
 });
 const bounds = computed(() => {
@@ -191,7 +265,8 @@ const bounds = computed(() => {
   return { ...dataBounds.value, minY: ticks[0], maxY: ticks[ticks.length - 1] };
 });
 function tickLabel(val: number) {
-  return `${Math.round(val / 1024 ** rateUnitIndex.value)}${axisUnit.value}`;
+  if (props.kind === "rate") return formatLogRateTick(val);
+  return `${Math.round(val)}${axisUnit.value}`;
 }
 // 12px 无衬线字体（兼容 Windows / macOS / Linux DejaVu Sans）下各字符的近似宽度；
 // SVG 文字不会换行，纵轴宽度按最长刻度加 3px 安全裕量估算，避免跨平台字宽差异导致左边缘裁切
@@ -222,11 +297,17 @@ function getX(val: number) {
 
 function getY(val: number) {
   const { minY, maxY } = bounds.value;
-  return (
-    plotHeight -
-    padding.value.bottom -
-    ((val - minY) / (maxY - minY)) * (plotHeight - padding.value.top - padding.value.bottom)
-  );
+  const innerHeight = plotHeight - padding.value.top - padding.value.bottom;
+  if (props.kind === "rate") {
+    const floorY = Math.max(RATE_LOG_FLOOR, minY);
+    const ceilY = Math.max(floorY * 10, maxY);
+    const logMin = Math.log10(floorY);
+    const logMax = Math.log10(ceilY);
+    const clamped = Math.max(floorY, val);
+    const ratio = (Math.log10(clamped) - logMin) / (logMax - logMin || 1);
+    return plotHeight - padding.value.bottom - ratio * innerHeight;
+  }
+  return plotHeight - padding.value.bottom - ((val - minY) / (maxY - minY)) * innerHeight;
 }
 
 // 单调三次插值（Fritsch–Butland，与 d3 / Recharts 的 monotone 同类）：曲线经过每个点时保留斜率，
@@ -254,7 +335,7 @@ function monotonePath(xs: number[], ys: number[]): string {
 function generateSmoothPath(
   points: ChartPoint[],
   gap: number,
-): { linePath: string; areaPath: string } {
+): { linePath: string; areaPath: string; jitterBandPath: string } {
   const runs: ChartPoint[][] = [];
   let run: ChartPoint[] = [];
   for (const p of points) {
@@ -268,16 +349,35 @@ function generateSmoothPath(
 
   const baseLineY = plotHeight - padding.value.bottom;
   let linePath = "",
-    areaPath = "";
+    areaPath = "",
+    jitterBandPath = "";
   for (const segment of runs) {
     const xs = segment.map((p) => getX(p.x));
     const ys = segment.map((p) => getY(p.y as number));
     const line = monotonePath(xs, ys);
     linePath += `${line} `;
-    if (segment.length > 1)
+    if (segment.length > 1) {
       areaPath += `${line} L ${xs[xs.length - 1]} ${baseLineY} L ${xs[0]} ${baseLineY} Z `;
+      const hasJitter = segment.some((p) => finite(p.lo) && finite(p.hi) && p.hi > p.lo);
+      if (hasJitter) {
+        const upper = segment.map(
+          (p, i) => `${xs[i]} ${getY(finite(p.hi) ? p.hi : (p.y as number))}`,
+        );
+        const lower = segment
+          .map((p, i) => `${xs[i]} ${getY(finite(p.lo) ? p.lo : (p.y as number))}`)
+          .reverse();
+        jitterBandPath += `M ${upper[0]} ${upper
+          .slice(1)
+          .map((pt) => `L ${pt}`)
+          .join(" ")} ${lower.map((pt) => `L ${pt}`).join(" ")} Z `;
+      }
+    }
   }
-  return { linePath: linePath.trim(), areaPath: areaPath.trim() };
+  return {
+    linePath: linePath.trim(),
+    areaPath: areaPath.trim(),
+    jitterBandPath: jitterBandPath.trim(),
+  };
 }
 
 const renderedSeries = computed(() =>
@@ -389,7 +489,16 @@ const activeTooltipData = computed(() => {
     .map((s) => {
       const point = closest(merged.get(s.id), target);
       const loss = closest(bands.get(s.id), target);
-      const value = point && finite(point.y) ? formatValue(point.y) : "—";
+      const base = point && finite(point.y) ? formatValue(point.y) : "—";
+      const value =
+        props.kind === "latency" &&
+        point &&
+        finite(point.y) &&
+        finite(point.lo) &&
+        finite(point.hi) &&
+        point.hi > point.lo
+          ? `${base} (${point.lo.toFixed(1)}–${point.hi.toFixed(1)})`
+          : base;
       return {
         id: s.id,
         label: s.label,
@@ -471,6 +580,18 @@ const activeTooltipData = computed(() => {
           >
             {{ tick.label }}
           </text>
+        </g>
+
+        <!-- 单线路延迟波动带（SmokePing 风格 [lo, hi] 阴影） -->
+        <g v-if="showJitterBand" class="band-layer">
+          <template v-for="s in renderedSeries" :key="`band-${s.id}`">
+            <path
+              v-if="s.jitterBandPath"
+              :d="s.jitterBandPath"
+              :fill="s.color"
+              fill-opacity="0.16"
+            />
+          </template>
         </g>
 
         <!-- 面积阴影与折线 -->

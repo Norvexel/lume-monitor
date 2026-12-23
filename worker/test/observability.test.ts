@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { computeNetworkRates } from "../src/observability";
+import { computeNetworkRates, median, parseLatencySamples } from "../src/observability";
 import type { AgentReport } from "../src/types";
 import { packetLossPercent } from "../src/validation";
 
@@ -58,6 +58,14 @@ describe("observability statistics", () => {
     expect(packetLossPercent({ ...base, kind: "tcp", attempted_samples: 5, successful_samples: 4 })).toBe(20);
     expect(packetLossPercent({ ...base, kind: "tcp", attempted_samples: 0, successful_samples: 0 })).toBe(100);
     expect(packetLossPercent({ ...base, kind: "tcp", attempted_samples: 3, successful_samples: 2 })).toBeCloseTo(33.333, 3);
+  });
+
+  it("computes bucket medians and parses grouped latency sample strings", () => {
+    expect(median([])).toBeNull();
+    expect(median([10, 20, 900])).toBe(20);
+    expect(median([10.111, 20.222, 30.333, 40.444])).toBe(25.28);
+    expect(parseLatencySamples("42.1,bad,45.5,43.0")).toEqual([42.1, 45.5, 43]);
+    expect(parseLatencySamples(null)).toEqual([]);
   });
 });
 

@@ -6,8 +6,10 @@ import {
   type ProbeCatalogRow,
 } from "./catalog";
 import {
+  median,
   metricSamplesRangeBindings,
   metricSamplesRangeSourceSql,
+  parseLatencySamples,
   probeSamplesRangeBindings,
   probeSamplesRangeSourceSql,
 } from "./observability";
@@ -43,7 +45,10 @@ interface ProbeTrendRow {
   node_id: NodeId;
   probe_name: string;
   timestamp: number;
-  latency_ms: number | null;
+  latency_ms?: number | null;
+  latency_min_ms?: number | null;
+  latency_max_ms?: number | null;
+  latency_samples?: string | null;
   success_percent: number | null;
   loss_percent: number | null;
   attempted_samples: number | null;
@@ -232,7 +237,9 @@ export async function dashboardHistoryData(
         .all<MetricTrendRow>(),
       env.DB.prepare(
         "SELECT node_id, probe_name, CAST(checked_at / ? AS INTEGER) * ? AS timestamp, " +
-          "ROUND(AVG(CASE WHEN success = 1 THEN duration_ms END), 2) AS latency_ms, " +
+          "ROUND(MIN(CASE WHEN success = 1 THEN duration_ms END), 2) AS latency_min_ms, " +
+          "ROUND(MAX(CASE WHEN success = 1 THEN duration_ms END), 2) AS latency_max_ms, " +
+          "GROUP_CONCAT(CASE WHEN success = 1 THEN duration_ms END) AS latency_samples, " +
           "ROUND(100.0 * SUM(success) / COUNT(*), 3) AS success_percent, " +
           "ROUND(100.0 * (SUM(attempted_samples) - SUM(successful_samples)) / " +
           "NULLIF(SUM(attempted_samples), 0), 3) AS loss_percent, " +
@@ -290,11 +297,29 @@ export async function dashboardHistoryData(
     probes: probeRows.flatMap((row) => {
       const meta = probesByKey.get(`${row.node_id}:${row.probe_name}`);
       if (!meta) return [];
-      const { loss_percent: lossPercent, ...trend } = row;
+      const {
+        loss_percent: lossPercent,
+        latency_samples: latencySamples,
+        latency_min_ms: latencyMin,
+        latency_max_ms: latencyMax,
+        latency_ms: rawLatency,
+        ...trend
+      } = row;
+      const latencyMs = latencySamples !== undefined
+        ? median(parseLatencySamples(latencySamples))
+        : (rawLatency ?? null);
+      const hasRange =
+        typeof latencyMin === "number" &&
+        Number.isFinite(latencyMin) &&
+        typeof latencyMax === "number" &&
+        Number.isFinite(latencyMax) &&
+        latencyMax > latencyMin;
       return [{
         ...trend,
         node_id: publicNodeId(row.node_id),
         probe_name: meta.public_id,
+        latency_ms: latencyMs,
+        ...(hasRange ? { latency_min_ms: latencyMin, latency_max_ms: latencyMax } : {}),
         packet_loss_percent: lossPercent,
       }];
     }),
